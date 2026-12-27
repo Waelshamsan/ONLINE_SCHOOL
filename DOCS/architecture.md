@@ -554,7 +554,7 @@ Ops Layer:
 - Production Launch.
 
 ================================================================================
-14. Decisions Log (ADR — Architecture Decision Records)
+14. Decisions Log (ADR — Architecture Decision Records) - محدث
 ================================================================================
 ADR-001: Database-per-Tenant (معتمد).
 ADR-002: Prisma 7 + SQL Migrations (معتمد).
