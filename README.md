@@ -33,24 +33,24 @@ NestJS backend for the Online School Management System. The backend follows the 
 
 ## Available scripts
 
-| Command                  | Purpose                                   |
-| ------------------------ | ----------------------------------------- |
-| `npm run start:dev`     | Start in watch mode                       |
-| `npm run build`         | Compile the application                  |
-| `npm run lint`          | Run ESLint                                |
-| `npm run format`        | Format source, tests, JSON and Markdown   |
-| `npm run format:check`  | Check formatting without changing files  |
-| `npm test`              | Run unit tests                            |
-| `npm run test:cov`      | Run tests with coverage                   |
+| Command                 | Purpose                                  |
+| ----------------------- | ---------------------------------------- |
+| `npm run start:dev`    | Start in watch mode                      |
+| `npm run build`        | Compile the application                  |
+| `npm run lint`         | Run ESLint                               |
+| `npm run format`       | Format source, tests, JSON and Markdown  |
+| `npm run format:check` | Check formatting without changing files |
+| `npm test`             | Run unit tests                           |
+| `npm run test:cov`     | Run tests with coverage                  |
 
 ## Configuration
 
 Configuration is loaded globally through NestJS `ConfigModule`.
 
-| Variable     | Default       | Description           |
-| ------------ | ------------- | --------------------- |
-| `NODE_ENV`  | `development` | Runtime environment   |
-| `APP_PORT`  | `3000`      | HTTP listen port      |
+| Variable    | Default       | Description           |
+| ----------- | ------------- | --------------------- |
+| `NODE_ENV` | `development` | Runtime environment   |
+| `APP_PORT` | `3000`      | HTTP listen port      |
 
 The committed `.env.example` contains safe defaults. The actual `.env` file is local and ignored by Git.
 
