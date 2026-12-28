@@ -34,3 +34,6 @@ pnpm-debug.log*
 AGENTS.md 
 CLAUDE.md 
 prisma/schema.prisma.txt 
+
+# Generated Prisma Client
+src/generated/prisma/
