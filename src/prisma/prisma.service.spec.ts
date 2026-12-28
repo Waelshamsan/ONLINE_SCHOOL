@@ -6,9 +6,11 @@ describe('PrismaService lifecycle', () => {
   let getOrThrow: jest.Mock;
 
   beforeEach(() => {
-    getOrThrow = jest.fn().mockReturnValue(
-      'postgresql://USER:PASSWORD@localhost:5432/school_db?schema=public',
-    );
+    getOrThrow = jest
+      .fn()
+      .mockReturnValue(
+        'postgresql://USER:PASSWORD@localhost:5432/school_db?schema=public',
+      );
     const configService = {
       getOrThrow,
     } as unknown as ConfigService;
@@ -23,7 +25,7 @@ describe('PrismaService lifecycle', () => {
   it('connects during module initialization', async () => {
     const connectSpy = jest
       .spyOn(prismaService, '$connect')
-      .mockResolvedValue(prismaService);
+      .mockResolvedValue(undefined);
 
     await prismaService.onModuleInit();
 
@@ -33,7 +35,7 @@ describe('PrismaService lifecycle', () => {
   it('disconnects during module destruction', async () => {
     const disconnectSpy = jest
       .spyOn(prismaService, '$disconnect')
-      .mockResolvedValue(prismaService);
+      .mockResolvedValue(undefined);
 
     await prismaService.onModuleDestroy();
 
