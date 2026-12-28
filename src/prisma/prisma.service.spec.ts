@@ -3,19 +3,21 @@ import { PrismaService } from './prisma.service';
 
 describe('PrismaService lifecycle', () => {
   let prismaService: PrismaService;
+  let getOrThrow: jest.Mock;
 
   beforeEach(() => {
+    getOrThrow = jest.fn().mockReturnValue(
+      'postgresql://USER:PASSWORD@localhost:5432/school_db?schema=public',
+    );
     const configService = {
-      getOrThrow: jest.fn().mockReturnValue(
-        'postgresql://USER:PASSWORD@localhost:5432/school_db?schema=public',
-      ),
+      getOrThrow,
     } as unknown as ConfigService;
 
     prismaService = new PrismaService(configService);
   });
 
-  afterEach(async () => {
-    await prismaService.$disconnect();
+  it('reads DATABASE_URL from ConfigService', () => {
+    expect(getOrThrow).toHaveBeenCalledWith('DATABASE_URL');
   });
 
   it('connects during module initialization', async () => {
