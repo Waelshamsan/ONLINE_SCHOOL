@@ -59,4 +59,22 @@ The committed `.env.example` contains safe defaults. The actual `.env` file is l
 - NestJS + TypeScript with strict compiler checks.
 - Modular Monolith; feature modules are introduced in their respective issues.
 - REST and WebSocket remain the API styles specified by Architecture v1.0.
-- This foundation issue intentionally does not introduce Prisma, PostgreSQL, Redis, or other later-phase integrations.
+- Prisma 7 connects to PostgreSQL through the `@prisma/adapter-pg` driver adapter.
+- The generated Prisma Client is created from `prisma/schema.prisma` during installation/CI; generated output is not committed.
+
+## Database setup
+
+1. Copy `.env.example` to `.env` and set `DATABASE_URL` to your PostgreSQL `school_db` connection string.
+2. Generate the Prisma Client:
+
+   ```bash
+   npx prisma7 generate
+   ```
+
+3. Start the backend:
+
+   ```bash
+   npm run start:dev
+   ```
+
+`PrismaModule` is global and provides `PrismaService`. It reads `DATABASE_URL` from NestJS `ConfigService`. The current service represents the school database connection baseline; database-per-tenant connection routing remains a later architecture concern.
