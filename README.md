@@ -52,7 +52,24 @@ Configuration is loaded globally through NestJS `ConfigModule`.
 | `NODE_ENV` | `development` | Runtime environment |
 | `APP_PORT` | `3000`        | HTTP listen port    |
 
-The committed `.env.example` contains safe defaults. The actual `.env` file is local and ignored by Git.
+The committed `.env.example` contains safe placeholders. The actual `.env` file is local and ignored by Git.
+
+## Database setup
+
+1. Copy `.env.example` to `.env` and set `DATABASE_URL` to your PostgreSQL `school_db` connection string.
+2. Generate the Prisma Client:
+
+   ```bash
+   npx prisma7 generate
+   ```
+
+3. Start the backend:
+
+   ```bash
+   npm run start:dev
+   ```
+
+`PrismaModule` is global and provides `PrismaService`. It reads `DATABASE_URL` through NestJS `ConfigService` and uses Prisma 7's PostgreSQL driver adapter. The generated client is produced from `prisma/schema.prisma` and is not committed. This is the initial school database connection; database-per-tenant routing remains a separate architecture concern.
 
 ## Architecture notes
 
