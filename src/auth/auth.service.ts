@@ -30,8 +30,12 @@ export class AuthService {
   private decryptSecret(value: string): string {
     const [ivText, tagText, dataText] = value.split('.');
     if (!ivText || !tagText || !dataText) throw new UnauthorizedException('Invalid 2FA secret');
+
+    // Validate application configuration outside the ciphertext error handler.
+    // A malformed server key is an operational/configuration failure, not bad user data.
+    const key = this.encryptionKey();
     try {
-      const decipher = createDecipheriv('aes-256-gcm', this.encryptionKey(), Buffer.from(ivText, 'base64url'));
+      const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(ivText, 'base64url'));
       decipher.setAuthTag(Buffer.from(tagText, 'base64url'));
       return Buffer.concat([
         decipher.update(Buffer.from(dataText, 'base64url')),
