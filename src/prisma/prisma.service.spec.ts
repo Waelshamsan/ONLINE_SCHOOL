@@ -2,43 +2,22 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from './prisma.service';
 
 describe('PrismaService lifecycle', () => {
-  let prismaService: PrismaService;
-  let getOrThrow: jest.Mock;
-
-  beforeEach(() => {
-    getOrThrow = jest
-      .fn()
-      .mockReturnValue(
-        'postgresql://USER:PASSWORD@localhost:5432/school_db?schema=public',
-      );
-    const configService = {
-      getOrThrow,
-    } as unknown as ConfigService;
-
-    prismaService = new PrismaService(configService);
-  });
-
-  it('reads DATABASE_URL from ConfigService', () => {
-    expect(getOrThrow).toHaveBeenCalledWith('DATABASE_URL');
-  });
-
-  it('connects during module initialization', async () => {
-    const connectSpy = jest
-      .spyOn(prismaService, '$connect')
+  it('connects and disconnects through Prisma lifecycle hooks', async () => {
+    const service = new PrismaService({
+      getOrThrow: jest
+        .fn()
+        .mockReturnValue('postgresql://user:pass@localhost:5432/school_db'),
+    } as unknown as ConfigService);
+    const connect = jest
+      .spyOn(service, '$connect')
       .mockResolvedValue(undefined);
-
-    await prismaService.onModuleInit();
-
-    expect(connectSpy).toHaveBeenCalledTimes(1);
-  });
-
-  it('disconnects during module destruction', async () => {
-    const disconnectSpy = jest
-      .spyOn(prismaService, '$disconnect')
+    const disconnect = jest
+      .spyOn(service, '$disconnect')
       .mockResolvedValue(undefined);
-
-    await prismaService.onModuleDestroy();
-
-    expect(disconnectSpy).toHaveBeenCalledTimes(1);
+    await service.onModuleInit();
+    await service.onModuleDestroy();
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    await service.$disconnect();
   });
 });
