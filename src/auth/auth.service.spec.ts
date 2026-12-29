@@ -1,3 +1,10 @@
+jest.mock('qrcode', () => ({
+  __esModule: true,
+  default: {
+    toDataURL: jest.fn().mockResolvedValue('data:image/png;base64,mocked-qr-code'),
+  },
+}));
+
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import {
