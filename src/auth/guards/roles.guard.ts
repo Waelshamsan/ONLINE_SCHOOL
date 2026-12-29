@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { PrismaService } from '../../prisma/prisma.service';
 
 export const REQUIRED_ROLES = 'required_roles';
+export const REQUIRED_PERMISSIONS = 'required_permissions';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -12,18 +13,34 @@ export class RolesGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const required = this.reflector.getAllAndOverride<string[]>(REQUIRED_ROLES, [
+    const requiredRoles = this.reflector.getAllAndOverride<string[]>(REQUIRED_ROLES, [
       context.getHandler(),
       context.getClass(),
-    ]);
-    if (!required?.length) return true;
+    ]) ?? [];
+    const requiredPermissions = this.reflector.getAllAndOverride<string[]>(REQUIRED_PERMISSIONS, [
+      context.getHandler(),
+      context.getClass(),
+    ]) ?? [];
+    if (!requiredRoles.length && !requiredPermissions.length) return true;
+
     const request = context.switchToHttp().getRequest<{ user?: { id: string } }>();
     if (!request.user?.id) return false;
     const memberships = await this.prisma.user_roles.findMany({
       where: { user_id: request.user.id },
-      include: { roles: { include: { role_permissions: { include: { permissions: true } } } } },
+      include: {
+        roles: {
+          include: {
+            role_permissions: { include: { permissions: true } },
+          },
+        },
+      },
     });
-    const codes = memberships.map((membership) => membership.roles.code);
-    return required.some((role) => codes.includes(role));
+    const roleCodes = memberships.map((membership) => membership.roles.code);
+    const permissionCodes = memberships.flatMap((membership) =>
+      membership.roles.role_permissions.map((item) => item.permissions.code),
+    );
+    const rolesAllowed = !requiredRoles.length || requiredRoles.some((code) => roleCodes.includes(code));
+    const permissionsAllowed = requiredPermissions.every((code) => permissionCodes.includes(code));
+    return rolesAllowed && permissionsAllowed;
   }
 }
