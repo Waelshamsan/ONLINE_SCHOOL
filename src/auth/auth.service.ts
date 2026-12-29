@@ -1,5 +1,5 @@
 import {
-  Injectable, UnauthorizedException, ForbiddenException, BadRequestException,
+  Injectable, UnauthorizedException, ForbiddenException, BadRequestException, ConflictException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
