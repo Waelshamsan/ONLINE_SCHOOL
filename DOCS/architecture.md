@@ -75,7 +75,7 @@ System Architecture & Technology Specification v1.0
 | Backend | NestJS + TypeScript | Latest LTS | Modular Monolith |
 | Runtime | Node.js | 24 LTS | |
 | Database | PostgreSQL | 18.7 | TIMESTAMPTZ, RLS, Triggers |
-| ORM | Prisma | 7 | + SQL Migrations |
+| ORM | Prisma | 7 | @prisma/adapter-pg + SQL Migrations |
 | Web Frontend | React + TypeScript + Vite | Latest | Next.js (اختياري) |
 | Mobile | Flutter + Dart | Latest | Android/iOS |
 | Real-time | LiveKit + WebRTC | Latest | SFU |
@@ -571,6 +571,17 @@ ADR-012: BullMQ + Redis.
 ADR-013: Docker أولاً (Kubernetes لاحقاً).
 ADR-014: pgBackRest + WAL Archiving.
 ADR-015: PgBouncer (Connection Pooling).
+ADR-016: الاستضافة — VPS/Dedicated.
+ADR-017: Web للجميع + Flutter للطالب/المعلم/ولي الأمر.
+ADR-018: MVP (5-6 وحدات) + توسع تدريجي.
+ADR-019: مجموعة واحدة (قابل للتوسع لاحقاً).
+ADR-020: S3-compatible (نختار المزود لاحقاً).
+ADR-021: Proctoring = Module.
+ADR-022: Exam Engine = Module.
+ADR-023: Read Replicas لاحقاً.
+ADR-024: Kubernetes لاحقاً.
+ADR-025: CDN لاحقاً.
+ADR-026: Prisma 7 Driver Adapter + process.env Fallback + moduleFormat=cjs.
 
 ================================================================================
 15. Open Questions (أسئلة مفتوحة — تحتاج قراراً)
