@@ -30,12 +30,16 @@ export class AuthService {
   private decryptSecret(value: string): string {
     const [ivText, tagText, dataText] = value.split('.');
     if (!ivText || !tagText || !dataText) throw new UnauthorizedException('Invalid 2FA secret');
-    const decipher = createDecipheriv('aes-256-gcm', this.encryptionKey(), Buffer.from(ivText, 'base64url'));
-    decipher.setAuthTag(Buffer.from(tagText, 'base64url'));
-    return Buffer.concat([
-      decipher.update(Buffer.from(dataText, 'base64url')),
-      decipher.final(),
-    ]).toString('utf8');
+    try {
+      const decipher = createDecipheriv('aes-256-gcm', this.encryptionKey(), Buffer.from(ivText, 'base64url'));
+      decipher.setAuthTag(Buffer.from(tagText, 'base64url'));
+      return Buffer.concat([
+        decipher.update(Buffer.from(dataText, 'base64url')),
+        decipher.final(),
+      ]).toString('utf8');
+    } catch {
+      throw new UnauthorizedException('Invalid 2FA secret');
+    }
   }
 
   private encryptionKey(): Buffer {
@@ -89,8 +93,12 @@ export class AuthService {
     }
     if (user.two_factor_enabled) {
       if (!user.totp_secret) throw new UnauthorizedException('2FA is not configured');
-      const secret = this.decryptSecret(user.totp_secret);
-      const validTotp = authenticator.check(dto.twoFactorCode ?? '', secret);
+      let validTotp = false;
+      try {
+        validTotp = authenticator.check(dto.twoFactorCode ?? '', this.decryptSecret(user.totp_secret));
+      } catch {
+        validTotp = false;
+      }
       let validBackup = false;
       if (!validTotp && Array.isArray(user.backup_codes)) {
         const supplied = this.hashToken(dto.twoFactorCode ?? '');
