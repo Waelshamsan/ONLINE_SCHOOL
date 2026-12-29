@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
-import AppleStrategy from 'passport-apple';
+import { Strategy as AppleStrategy } from '@arendajaelu/nestjs-passport-apple';
 
 @Injectable()
 export class AppleOAuthStrategy extends PassportStrategy(AppleStrategy, 'apple') {
@@ -10,14 +10,14 @@ export class AppleOAuthStrategy extends PassportStrategy(AppleStrategy, 'apple')
       clientID: config.getOrThrow<string>('APPLE_CLIENT_ID'),
       teamID: config.getOrThrow<string>('APPLE_TEAM_ID'),
       keyID: config.getOrThrow<string>('APPLE_KEY_ID'),
-      privateKeyString: config.getOrThrow<string>('APPLE_PRIVATE_KEY').replace(/\\n/g, '\n'),
+      key: config.getOrThrow<string>('APPLE_PRIVATE_KEY').replace(/\\n/g, '\n'),
       callbackURL: config.getOrThrow<string>('APPLE_CALLBACK_URL'),
-      scope: ['name', 'email'],
+      scope: ['email', 'name'],
       passReqToCallback: false,
     });
   }
 
-  validate(_accessToken: string, _refreshToken: string, _idToken: string, profile: {
+  validate(_accessToken: string, _refreshToken: string, profile: {
     id: string; email?: string; name?: { firstName?: string; lastName?: string };
   }) {
     return {
