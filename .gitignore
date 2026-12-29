@@ -25,3 +25,15 @@ pnpm-debug.log*
 
 # TypeScript
 *.tsbuildinfo
+ 
+# AI / editor tooling 
+.agents/ 
+.claude/ 
+.cursor/ 
+.devin/ 
+AGENTS.md 
+CLAUDE.md 
+prisma/schema.prisma.txt 
+
+# Generated Prisma Client
+src/generated/prisma/
