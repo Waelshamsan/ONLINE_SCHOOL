@@ -1,19 +1,23 @@
 jest.mock('@nestjs/core', () => ({
   NestFactory: { create: jest.fn() },
 }));
-jest.mock('@nestjs/swagger', () => ({
-  DocumentBuilder: jest.fn().mockImplementation(() => ({
-    setTitle: jest.fn().mockReturnThis(),
-    setDescription: jest.fn().mockReturnThis(),
-    setVersion: jest.fn().mockReturnThis(),
-    addBearerAuth: jest.fn().mockReturnThis(),
-    build: jest.fn().mockReturnValue({ title: 'test' }),
-  })),
-  SwaggerModule: {
-    setup: jest.fn(),
-    createDocument: jest.fn().mockReturnValue({ openapi: '3.0.0' }),
-  },
-}));
+jest.mock('@nestjs/swagger', () => {
+  const actual = jest.requireActual('@nestjs/swagger');
+  return {
+    ...actual,
+    DocumentBuilder: jest.fn().mockImplementation(() => ({
+      setTitle: jest.fn().mockReturnThis(),
+      setDescription: jest.fn().mockReturnThis(),
+      setVersion: jest.fn().mockReturnThis(),
+      addBearerAuth: jest.fn().mockReturnThis(),
+      build: jest.fn().mockReturnValue({ title: 'test' }),
+    })),
+    SwaggerModule: {
+      setup: jest.fn(),
+      createDocument: jest.fn().mockReturnValue({ openapi: '3.0.0' }),
+    },
+  };
+});
 
 import { NestFactory } from '@nestjs/core';
 import { SwaggerModule } from '@nestjs/swagger';
