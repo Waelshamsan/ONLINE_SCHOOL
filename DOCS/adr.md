@@ -1,4 +1,4 @@
-﻿# Architecture Decision Records (ADR)
+# Architecture Decision Records (ADR)
 
 هذه الوثيقة تسجّل القرارات المعمارية المعتمدة لمشروع ONLINE_SCHOOL.
 كل قرار له: الرقم، التاريخ، الحالة، السياق، القرار، النتائج.
@@ -224,4 +224,27 @@
 
 ---
 
-**نهاية ADR — 26 قراراً معمارياً معتمداً.**
+## ADR-027: AuthModule — Apple OAuth POST, 2FA Mandatory Roles, @arendajaelu/nestjs-passport-apple
+- **التاريخ:** 2026-12-29
+- **الحالة:** معتمد
+- **السياق:** أثناء تنفيذ Issue #3 (AuthModule) ظهرت تفاصيل تنفيذية لم تكن موثّقة في ADR-011:
+  - Apple Sign in with Apple يرسل callback بـPOST عند طلب email/name (وليس GET كما في Google).
+  - passport-apple كانت تكسر PassportStrategy في Jest (Class extends value undefined).
+  - users.role نصّي (VarChar 50) — سياسة 2FA الإلزامي تحتاج قائمة أدوار محددة.
+  - users لا يحتوي branch_id — JWT payload لا يحتوي branch_id.
+  - password_resets وtwo_factor_backup_codes مُتجاهلان (@@ignore) في Prisma.
+- **القرار:**
+  - Apple callback = POST (POST /auth/oauth/apple/callback). Google callback = GET.
+  - استخدام @arendajaelu/nestjs-passport-apple بدلاً من passport-apple.
+  - 2FA إلزامي للأدوار التالية (قائمة ثابتة MANDATORY_2FA_ROLES في الكود): developer, admin, branch_admin, vice_principal, IT_supervisor, integrity_officer. اختياري: supervisor, secretary, teacher, student, guardian.
+  - JWT payload: sub (user_id), role, email. لا branch_id (يُجلب لاحقاً من students/teachers في Issue #7).
+  - Refresh Token: SHA-256 hash في sessions.refresh_token_hash. التوكن الخام للعميل فقط. تدوير + إبطال القديم.
+  - TOTP: totp_secret مشفر AES-256-GCM (مفتاح TOTP_ENCRYPTION_KEY). Backup codes hash في users.backup_codes (Json). لا two_factor_backup_codes (@@ignore).
+  - password_resets: @@ignore — مؤجل إلى Issue منفصل.
+  - OAuth: لا ربط تلقائي بالبريد (منع Account Takeover). البحث في oauth_links بـprovider + provider_user_id.
+  - RolesGuard: يقرأ user_roles → roles.code → role_permissions → permissions.code. JWT يستخدم users.role (مُزامن عبر trigger).
+  - RLS: users ليس عليه RLS. لا app.current_branch في AuthModule.
+- **النتائج:** CI نجح (format + lint + test + build، ✓ 2/2). Coverage 99.05% statements. 18 suites، 80 tests. PR #12 مدمج (e2de306). Issue #3 مغلق.
+
+---
+**نهاية ADR — 27 قراراً معمارياً معتمداً.**
