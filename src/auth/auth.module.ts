@@ -14,8 +14,12 @@ import { RolesGuard } from './guards/roles.guard';
   imports: [ConfigModule, PassportModule, JwtModule.register({})],
   controllers: [AuthController],
   providers: [
-    AuthService, JwtStrategy, GoogleStrategy, AppleOAuthStrategy,
-    JwtAuthGuard, RolesGuard,
+    AuthService,
+    JwtStrategy,
+    GoogleStrategy,
+    AppleOAuthStrategy,
+    JwtAuthGuard,
+    RolesGuard,
   ],
   exports: [AuthService, JwtAuthGuard, RolesGuard],
 })

@@ -1,14 +1,19 @@
 jest.mock('qrcode', () => ({
   __esModule: true,
   default: {
-    toDataURL: jest.fn().mockResolvedValue('data:image/png;base64,mocked-qr-code'),
+    toDataURL: jest
+      .fn()
+      .mockResolvedValue('data:image/png;base64,mocked-qr-code'),
   },
 }));
 
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import {
-  BadRequestException, ConflictException, ForbiddenException, UnauthorizedException,
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { authenticator } from 'otplib';
@@ -20,25 +25,41 @@ describe('AuthService', () => {
   let service: AuthService;
   let prisma: {
     users: { findUnique: jest.Mock; update: jest.Mock; create: jest.Mock };
-    sessions: { create: jest.Mock; findFirst: jest.Mock; updateMany: jest.Mock };
+    sessions: {
+      create: jest.Mock;
+      findFirst: jest.Mock;
+      updateMany: jest.Mock;
+    };
     oauth_links: { findFirst: jest.Mock };
   };
   let jwt: { signAsync: jest.Mock };
   let config: { getOrThrow: jest.Mock };
   let passwordHash: string;
   const encryptionKey = Buffer.alloc(32, 7);
-  const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+  const hash = (value: string) =>
+    createHash('sha256').update(value).digest('hex');
   const encryptedSecret = (secret: string) => {
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', encryptionKey, iv);
     const data = Buffer.concat([cipher.update(secret, 'utf8'), cipher.final()]);
-    return [iv, cipher.getAuthTag(), data].map((part) => part.toString('base64url')).join('.');
+    return [iv, cipher.getAuthTag(), data]
+      .map((part) => part.toString('base64url'))
+      .join('.');
   };
   const localUser = (overrides: Record<string, unknown> = {}) => ({
-    id: 'u1', email: 'a@b.com', role: 'student', password_hash: passwordHash,
-    auth_provider: 'local', deleted_at: null, status: 'active', is_suspended: false,
-    two_factor_enabled: false, totp_secret: null, backup_codes: [],
-    full_name: 'Test User', preferred_language: 'en',
+    id: 'u1',
+    email: 'a@b.com',
+    role: 'student',
+    password_hash: passwordHash,
+    auth_provider: 'local',
+    deleted_at: null,
+    status: 'active',
+    is_suspended: false,
+    two_factor_enabled: false,
+    totp_secret: null,
+    backup_codes: [],
+    full_name: 'Test User',
+    preferred_language: 'en',
     ...overrides,
   });
 
@@ -48,16 +69,27 @@ describe('AuthService', () => {
 
   beforeEach(() => {
     prisma = {
-      users: { findUnique: jest.fn(), update: jest.fn().mockResolvedValue({}), create: jest.fn() },
-      sessions: { create: jest.fn().mockResolvedValue({}), findFirst: jest.fn(), updateMany: jest.fn() },
+      users: {
+        findUnique: jest.fn(),
+        update: jest.fn().mockResolvedValue({}),
+        create: jest.fn(),
+      },
+      sessions: {
+        create: jest.fn().mockResolvedValue({}),
+        findFirst: jest.fn(),
+        updateMany: jest.fn(),
+      },
       oauth_links: { findFirst: jest.fn() },
     };
     jwt = { signAsync: jest.fn().mockResolvedValue('access.jwt') };
     config = {
-      getOrThrow: jest.fn((key: string) => ({
-        JWT_SECRET: 'test-jwt-secret',
-        TOTP_ENCRYPTION_KEY: encryptionKey.toString('base64'),
-      })[key]),
+      getOrThrow: jest.fn(
+        (key: string) =>
+          ({
+            JWT_SECRET: 'test-jwt-secret',
+            TOTP_ENCRYPTION_KEY: encryptionKey.toString('base64'),
+          })[key],
+      ),
     };
     service = new AuthService(
       prisma as unknown as PrismaService,
@@ -68,8 +100,9 @@ describe('AuthService', () => {
 
   it('rejects an unknown user', async () => {
     prisma.users.findUnique.mockResolvedValue(null);
-    await expect(service.login({ email: 'a@b.com', password: 'password123' }, {}))
-      .rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(
+      service.login({ email: 'a@b.com', password: 'password123' }, {}),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it.each([
@@ -80,46 +113,78 @@ describe('AuthService', () => {
     ['suspended account', { is_suspended: true }],
   ])('rejects login for %s', async (_label, overrides) => {
     prisma.users.findUnique.mockResolvedValue(localUser(overrides));
-    await expect(service.login({ email: 'a@b.com', password: 'password123' }, {}))
-      .rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(
+      service.login({ email: 'a@b.com', password: 'password123' }, {}),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it('normalizes the email before lookup and rejects an incorrect password', async () => {
     prisma.users.findUnique.mockResolvedValue(localUser());
-    await expect(service.login({ email: 'A@B.COM', password: 'wrong-password' }, {}))
-      .rejects.toBeInstanceOf(UnauthorizedException);
-    expect(prisma.users.findUnique).toHaveBeenCalledWith({ where: { email: 'a@b.com' } });
+    await expect(
+      service.login({ email: 'A@B.COM', password: 'wrong-password' }, {}),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(prisma.users.findUnique).toHaveBeenCalledWith({
+      where: { email: 'a@b.com' },
+    });
   });
 
   it('requires a second factor for enabled accounts', async () => {
-    prisma.users.findUnique.mockResolvedValue(localUser({ two_factor_enabled: true }));
-    await expect(service.login({ email: 'a@b.com', password: 'password123' }, {}))
-      .rejects.toBeInstanceOf(ForbiddenException);
+    prisma.users.findUnique.mockResolvedValue(
+      localUser({ two_factor_enabled: true }),
+    );
+    await expect(
+      service.login({ email: 'a@b.com', password: 'password123' }, {}),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('requires mandatory-role 2FA enrollment', async () => {
     prisma.users.findUnique.mockResolvedValue(localUser({ role: 'admin' }));
-    await expect(service.login({
-      email: 'a@b.com', password: 'password123', twoFactorCode: '123456',
-    }, {})).rejects.toThrow('TWO_FACTOR_ENROLLMENT_REQUIRED');
+    await expect(
+      service.login(
+        {
+          email: 'a@b.com',
+          password: 'password123',
+          twoFactorCode: '123456',
+        },
+        {},
+      ),
+    ).rejects.toThrow('TWO_FACTOR_ENROLLMENT_REQUIRED');
   });
 
   it('rejects enabled 2FA when no encrypted secret is configured', async () => {
-    prisma.users.findUnique.mockResolvedValue(localUser({ two_factor_enabled: true, totp_secret: null }));
-    await expect(service.login({
-      email: 'a@b.com', password: 'password123', twoFactorCode: '123456',
-    }, {})).rejects.toBeInstanceOf(UnauthorizedException);
+    prisma.users.findUnique.mockResolvedValue(
+      localUser({ two_factor_enabled: true, totp_secret: null }),
+    );
+    await expect(
+      service.login(
+        {
+          email: 'a@b.com',
+          password: 'password123',
+          twoFactorCode: '123456',
+        },
+        {},
+      ),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it('accepts a valid TOTP and creates a session with a hashed refresh token', async () => {
     const secret = authenticator.generateSecret();
-    prisma.users.findUnique.mockResolvedValue(localUser({
-      two_factor_enabled: true, totp_secret: encryptedSecret(secret),
-    }));
-    const result = await service.login({
-      email: 'a@b.com', password: 'password123', twoFactorCode: authenticator.generate(secret),
-      deviceType: 'x'.repeat(30), deviceName: 'n'.repeat(120),
-    }, { ip: '127.0.0.1', userAgent: 'jest' });
+    prisma.users.findUnique.mockResolvedValue(
+      localUser({
+        two_factor_enabled: true,
+        totp_secret: encryptedSecret(secret),
+      }),
+    );
+    const result = await service.login(
+      {
+        email: 'a@b.com',
+        password: 'password123',
+        twoFactorCode: authenticator.generate(secret),
+        deviceType: 'x'.repeat(30),
+        deviceName: 'n'.repeat(120),
+      },
+      { ip: '127.0.0.1', userAgent: 'jest' },
+    );
     expect(result.accessToken).toBe('access.jwt');
     expect(result.refreshToken).toHaveLength(64);
     expect(prisma.users.update).toHaveBeenCalled();
@@ -132,39 +197,67 @@ describe('AuthService', () => {
 
   it('consumes a one-time backup code when the stored TOTP ciphertext is malformed', async () => {
     const backup = 'backup-code-once';
-    prisma.users.findUnique.mockResolvedValue(localUser({
-      two_factor_enabled: true, totp_secret: 'malformed',
-      backup_codes: [hash(backup)],
-    }));
-    await expect(service.login({
-      email: 'a@b.com', password: 'password123', twoFactorCode: backup,
-    }, {})).resolves.toMatchObject({ accessToken: 'access.jwt' });
+    prisma.users.findUnique.mockResolvedValue(
+      localUser({
+        two_factor_enabled: true,
+        totp_secret: 'malformed',
+        backup_codes: [hash(backup)],
+      }),
+    );
+    await expect(
+      service.login(
+        {
+          email: 'a@b.com',
+          password: 'password123',
+          twoFactorCode: backup,
+        },
+        {},
+      ),
+    ).resolves.toMatchObject({ accessToken: 'access.jwt' });
     expect(prisma.users.update).toHaveBeenCalledWith({
-      where: { id: 'u1' }, data: { backup_codes: [] },
+      where: { id: 'u1' },
+      data: { backup_codes: [] },
     });
   });
 
   it('rejects an invalid TOTP and backup code', async () => {
     const secret = authenticator.generateSecret();
-    prisma.users.findUnique.mockResolvedValue(localUser({
-      two_factor_enabled: true, totp_secret: encryptedSecret(secret), backup_codes: [],
-    }));
-    await expect(service.login({
-      email: 'a@b.com', password: 'password123', twoFactorCode: '000000',
-    }, {})).rejects.toBeInstanceOf(UnauthorizedException);
+    prisma.users.findUnique.mockResolvedValue(
+      localUser({
+        two_factor_enabled: true,
+        totp_secret: encryptedSecret(secret),
+        backup_codes: [],
+      }),
+    );
+    await expect(
+      service.login(
+        {
+          email: 'a@b.com',
+          password: 'password123',
+          twoFactorCode: '000000',
+        },
+        {},
+      ),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it('revokes a refresh token on logout even when no session matches', async () => {
     prisma.sessions.updateMany.mockResolvedValue({ count: 0 });
-    await expect(service.logout('a'.repeat(48))).resolves.toEqual({ success: true });
-    expect(prisma.sessions.updateMany).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ revoked_reason: 'logout' }),
-    }));
+    await expect(service.logout('a'.repeat(48))).resolves.toEqual({
+      success: true,
+    });
+    expect(prisma.sessions.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ revoked_reason: 'logout' }),
+      }),
+    );
   });
 
   it('rejects refresh when no active session exists', async () => {
     prisma.sessions.findFirst.mockResolvedValue(null);
-    await expect(service.refresh('x'.repeat(48))).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(service.refresh('x'.repeat(48))).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
   });
 
   it.each([
@@ -173,33 +266,55 @@ describe('AuthService', () => {
     ['suspended', { is_suspended: true }],
   ])('rejects refresh for a %s user', async (_label, overrides) => {
     prisma.sessions.findFirst.mockResolvedValue({
-      id: 's1', device_type: 'web', users: localUser(overrides),
+      id: 's1',
+      device_type: 'web',
+      users: localUser(overrides),
     });
-    await expect(service.refresh('x'.repeat(48))).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(service.refresh('x'.repeat(48))).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
   });
 
   it('rejects a refresh token if atomic rotation loses a race', async () => {
     prisma.sessions.findFirst.mockResolvedValue({
-      id: 's1', device_type: 'web', device_name: null, users: localUser(),
+      id: 's1',
+      device_type: 'web',
+      device_name: null,
+      users: localUser(),
     });
     prisma.sessions.updateMany.mockResolvedValue({ count: 0 });
-    await expect(service.refresh('x'.repeat(48))).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(service.refresh('x'.repeat(48))).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
   });
 
   it('rotates an active refresh token and creates a replacement session', async () => {
     prisma.sessions.findFirst.mockResolvedValue({
-      id: 's1', device_type: 'mobile', device_name: 'Phone', users: localUser(),
+      id: 's1',
+      device_type: 'mobile',
+      device_name: 'Phone',
+      users: localUser(),
     });
     prisma.sessions.updateMany.mockResolvedValue({ count: 1 });
-    await expect(service.refresh('x'.repeat(48))).resolves.toMatchObject({ accessToken: 'access.jwt' });
-    expect(prisma.sessions.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ user_id: 'u1', device_type: 'mobile', device_name: 'Phone' }),
-    }));
+    await expect(service.refresh('x'.repeat(48))).resolves.toMatchObject({
+      accessToken: 'access.jwt',
+    });
+    expect(prisma.sessions.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          user_id: 'u1',
+          device_type: 'mobile',
+          device_name: 'Phone',
+        }),
+      }),
+    );
   });
 
   it('rejects setup when the user does not exist', async () => {
     prisma.users.findUnique.mockResolvedValue(null);
-    await expect(service.setupTwoFactor('missing')).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(service.setupTwoFactor('missing')).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
   });
 
   it('creates an encrypted TOTP secret and QR code during setup', async () => {
@@ -209,46 +324,75 @@ describe('AuthService', () => {
     expect(result.qrCodeDataUrl).toMatch(/^data:image/);
     const stored = prisma.users.update.mock.calls[0][0].data.totp_secret;
     expect(stored.split('.')).toHaveLength(3);
-    expect(prisma.users.update).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ two_factor_enabled: false }),
-    }));
+    expect(prisma.users.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ two_factor_enabled: false }),
+      }),
+    );
   });
 
   it('rejects verification before setup', async () => {
     prisma.users.findUnique.mockResolvedValue(localUser());
-    await expect(service.verifyTwoFactor('u1', '123456')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.verifyTwoFactor('u1', '123456'),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('rejects an invalid verification code', async () => {
-    prisma.users.findUnique.mockResolvedValue(localUser({ totp_secret: encryptedSecret(authenticator.generateSecret()) }));
-    await expect(service.verifyTwoFactor('u1', '000000')).rejects.toBeInstanceOf(UnauthorizedException);
+    prisma.users.findUnique.mockResolvedValue(
+      localUser({
+        totp_secret: encryptedSecret(authenticator.generateSecret()),
+      }),
+    );
+    await expect(
+      service.verifyTwoFactor('u1', '000000'),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it('enables 2FA and returns one-time backup codes after valid verification', async () => {
     const secret = authenticator.generateSecret();
-    prisma.users.findUnique.mockResolvedValue(localUser({ totp_secret: encryptedSecret(secret) }));
-    const result = await service.verifyTwoFactor('u1', authenticator.generate(secret));
+    prisma.users.findUnique.mockResolvedValue(
+      localUser({ totp_secret: encryptedSecret(secret) }),
+    );
+    const result = await service.verifyTwoFactor(
+      'u1',
+      authenticator.generate(secret),
+    );
     expect(result.enabled).toBe(true);
     expect(result.backupCodes).toHaveLength(10);
-    expect(prisma.users.update).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({
-        two_factor_enabled: true,
-        backup_codes: expect.arrayContaining([expect.any(String)]),
+    expect(prisma.users.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          two_factor_enabled: true,
+          backup_codes: expect.arrayContaining([expect.any(String)]),
+        }),
       }),
-    }));
+    );
   });
 
   it('rejects me for a missing or deleted account', async () => {
-    prisma.users.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(localUser({ deleted_at: new Date() }));
-    await expect(service.me('u1')).rejects.toBeInstanceOf(UnauthorizedException);
-    await expect(service.me('u1')).rejects.toBeInstanceOf(UnauthorizedException);
+    prisma.users.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(localUser({ deleted_at: new Date() }));
+    await expect(service.me('u1')).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    await expect(service.me('u1')).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
   });
 
   it('returns the safe current-user profile', async () => {
-    prisma.users.findUnique.mockResolvedValue(localUser({ two_factor_enabled: true }));
+    prisma.users.findUnique.mockResolvedValue(
+      localUser({ two_factor_enabled: true }),
+    );
     await expect(service.me('u1')).resolves.toEqual({
-      id: 'u1', fullName: 'Test User', email: 'a@b.com', role: 'student',
-      preferredLanguage: 'en', twoFactorEnabled: true,
+      id: 'u1',
+      fullName: 'Test User',
+      email: 'a@b.com',
+      role: 'student',
+      preferredLanguage: 'en',
+      twoFactorEnabled: true,
     });
   });
 
@@ -256,65 +400,98 @@ describe('AuthService', () => {
     prisma.oauth_links.findFirst.mockResolvedValue({
       users: { deleted_at: null, status: 'disabled', is_suspended: false },
     });
-    await expect(service.oauthLogin('google', 'google-id', { email: 'a@b.com' }))
-      .rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(
+      service.oauthLogin('google', 'google-id', { email: 'a@b.com' }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it('requires mandatory-role 2FA enrollment for an existing OAuth link', async () => {
     prisma.oauth_links.findFirst.mockResolvedValue({
       users: { ...localUser({ role: 'admin' }), two_factor_enabled: false },
     });
-    await expect(service.oauthLogin('google', 'google-id', { email: 'a@b.com' }))
-      .rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      service.oauthLogin('google', 'google-id', { email: 'a@b.com' }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('issues tokens for an existing active OAuth link', async () => {
-    prisma.oauth_links.findFirst.mockResolvedValue({ users: localUser({ auth_provider: 'google' }) });
-    await expect(service.oauthLogin('google', 'google-id', {})).resolves.toMatchObject({
+    prisma.oauth_links.findFirst.mockResolvedValue({
+      users: localUser({ auth_provider: 'google' }),
+    });
+    await expect(
+      service.oauthLogin('google', 'google-id', {}),
+    ).resolves.toMatchObject({
       accessToken: 'access.jwt',
     });
   });
 
   it('rejects OAuth when the provider supplies no email', async () => {
     prisma.oauth_links.findFirst.mockResolvedValue(null);
-    await expect(service.oauthLogin('apple', 'apple-id', {})).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.oauthLogin('apple', 'apple-id', {}),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('prevents implicit OAuth linking to an existing email account', async () => {
     prisma.oauth_links.findFirst.mockResolvedValue(null);
     prisma.users.findUnique.mockResolvedValue(localUser());
-    await expect(service.oauthLogin('google', 'google-id', { email: 'A@B.COM' }))
-      .rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      service.oauthLogin('google', 'google-id', { email: 'A@B.COM' }),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('creates a new OAuth student and issues tokens', async () => {
     prisma.oauth_links.findFirst.mockResolvedValue(null);
     prisma.users.findUnique.mockResolvedValue(null);
-    prisma.users.create.mockResolvedValue({ id: 'oauth-user', role: 'student', email: 'new@example.com' });
-    await expect(service.oauthLogin('apple', 'apple-id', {
-      email: 'NEW@example.com', fullName: 'New User',
-    })).resolves.toMatchObject({ accessToken: 'access.jwt' });
-    expect(prisma.users.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({
-        email: 'new@example.com', full_name: 'New User', auth_provider: 'apple',
-        password_hash: null, role: 'student',
+    prisma.users.create.mockResolvedValue({
+      id: 'oauth-user',
+      role: 'student',
+      email: 'new@example.com',
+    });
+    await expect(
+      service.oauthLogin('apple', 'apple-id', {
+        email: 'NEW@example.com',
+        fullName: 'New User',
       }),
-    }));
+    ).resolves.toMatchObject({ accessToken: 'access.jwt' });
+    expect(prisma.users.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          email: 'new@example.com',
+          full_name: 'New User',
+          auth_provider: 'apple',
+          password_hash: null,
+          role: 'student',
+        }),
+      }),
+    );
   });
 
   it('uses the email as the fallback OAuth display name', async () => {
     prisma.oauth_links.findFirst.mockResolvedValue(null);
     prisma.users.findUnique.mockResolvedValue(null);
-    prisma.users.create.mockResolvedValue({ id: 'oauth-user', role: 'student', email: 'new@example.com' });
-    await service.oauthLogin('google', 'google-id', { email: 'new@example.com' });
-    expect(prisma.users.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ full_name: 'new@example.com' }),
-    }));
+    prisma.users.create.mockResolvedValue({
+      id: 'oauth-user',
+      role: 'student',
+      email: 'new@example.com',
+    });
+    await service.oauthLogin('google', 'google-id', {
+      email: 'new@example.com',
+    });
+    expect(prisma.users.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ full_name: 'new@example.com' }),
+      }),
+    );
   });
 
   it('rejects a malformed encryption key length', async () => {
-    prisma.users.findUnique.mockResolvedValue(localUser({ totp_secret: 'x.y.z' }));
-    config.getOrThrow.mockImplementation((key: string) => key === 'TOTP_ENCRYPTION_KEY' ? 'short' : 'jwt');
+    prisma.users.findUnique.mockResolvedValue(
+      localUser({ totp_secret: 'x.y.z' }),
+    );
+    config.getOrThrow.mockImplementation((key: string) =>
+      key === 'TOTP_ENCRYPTION_KEY' ? 'short' : 'jwt',
+    );
     await expect(service.verifyTwoFactor('u1', '123456')).rejects.toThrow(
       'TOTP_ENCRYPTION_KEY must encode exactly 32 bytes',
     );

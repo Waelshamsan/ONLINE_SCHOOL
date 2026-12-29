@@ -13,17 +13,21 @@ export class RolesGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const requiredRoles = this.reflector.getAllAndOverride<string[]>(REQUIRED_ROLES, [
-      context.getHandler(),
-      context.getClass(),
-    ]) ?? [];
-    const requiredPermissions = this.reflector.getAllAndOverride<string[]>(REQUIRED_PERMISSIONS, [
-      context.getHandler(),
-      context.getClass(),
-    ]) ?? [];
+    const requiredRoles =
+      this.reflector.getAllAndOverride<string[]>(REQUIRED_ROLES, [
+        context.getHandler(),
+        context.getClass(),
+      ]) ?? [];
+    const requiredPermissions =
+      this.reflector.getAllAndOverride<string[]>(REQUIRED_PERMISSIONS, [
+        context.getHandler(),
+        context.getClass(),
+      ]) ?? [];
     if (!requiredRoles.length && !requiredPermissions.length) return true;
 
-    const request = context.switchToHttp().getRequest<{ user?: { id: string } }>();
+    const request = context
+      .switchToHttp()
+      .getRequest<{ user?: { id: string } }>();
     if (!request.user?.id) return false;
     const memberships = await this.prisma.user_roles.findMany({
       where: { user_id: request.user.id },
@@ -39,8 +43,12 @@ export class RolesGuard implements CanActivate {
     const permissionCodes = memberships.flatMap((membership) =>
       membership.roles.role_permissions.map((item) => item.permissions.code),
     );
-    const rolesAllowed = !requiredRoles.length || requiredRoles.some((code) => roleCodes.includes(code));
-    const permissionsAllowed = requiredPermissions.every((code) => permissionCodes.includes(code));
+    const rolesAllowed =
+      !requiredRoles.length ||
+      requiredRoles.some((code) => roleCodes.includes(code));
+    const permissionsAllowed = requiredPermissions.every((code) =>
+      permissionCodes.includes(code),
+    );
     return rolesAllowed && permissionsAllowed;
   }
 }

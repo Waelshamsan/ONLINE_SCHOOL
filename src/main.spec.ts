@@ -40,7 +40,9 @@ describe('bootstrap', () => {
     expect(NestFactory.create).toHaveBeenCalledWith(AppModule);
     expect(app.setGlobalPrefix).toHaveBeenCalledWith('api/v1');
     expect(app.useGlobalPipes).toHaveBeenCalledTimes(1);
-    expect(SwaggerModule.setup).toHaveBeenCalledWith('api/docs', app, { openapi: '3.0.0' });
+    expect(SwaggerModule.setup).toHaveBeenCalledWith('api/docs', app, {
+      openapi: '3.0.0',
+    });
     expect(app.get).toHaveBeenCalledWith(ConfigService);
     expect(app.listen).toHaveBeenCalledWith(3100, '0.0.0.0');
   });

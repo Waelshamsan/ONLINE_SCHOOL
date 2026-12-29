@@ -1,5 +1,13 @@
 import {
-  Body, Controller, Get, Post, Req, Res, UseGuards, HttpCode, HttpStatus,
+  Body,
+  Controller,
+  Get,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
@@ -10,7 +18,10 @@ import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { LogoutDto } from './dto/logout.dto';
 import { TwoFactorVerifyDto } from './dto/two-factor-verify.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
-import { CurrentUser, AuthenticatedUser } from './decorators/current-user.decorator';
+import {
+  CurrentUser,
+  AuthenticatedUser,
+} from './decorators/current-user.decorator';
 
 @ApiTags('Authentication')
 @Controller('auth')
@@ -49,7 +60,10 @@ export class AuthController {
   @Post('2fa/verify')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  verify(@CurrentUser() user: AuthenticatedUser, @Body() dto: TwoFactorVerifyDto) {
+  verify(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: TwoFactorVerifyDto,
+  ) {
     return this.auth.verifyTwoFactor(user.id, dto.code);
   }
 
@@ -66,10 +80,22 @@ export class AuthController {
 
   @Get('oauth/google/callback')
   @UseGuards(AuthGuard('google'))
-  async googleCallback(@Req() request: Request & { user: {
-    providerUserId: string; email?: string; fullName?: string;
-  } }, @Res() response: Response) {
-    const tokens = await this.auth.oauthLogin('google', request.user.providerUserId, request.user);
+  async googleCallback(
+    @Req()
+    request: Request & {
+      user: {
+        providerUserId: string;
+        email?: string;
+        fullName?: string;
+      };
+    },
+    @Res() response: Response,
+  ) {
+    const tokens = await this.auth.oauthLogin(
+      'google',
+      request.user.providerUserId,
+      request.user,
+    );
     response.json(tokens);
   }
 
@@ -79,10 +105,22 @@ export class AuthController {
 
   @Get('oauth/apple/callback')
   @UseGuards(AuthGuard('apple'))
-  async appleCallback(@Req() request: Request & { user: {
-    providerUserId: string; email?: string; fullName?: string;
-  } }, @Res() response: Response) {
-    const tokens = await this.auth.oauthLogin('apple', request.user.providerUserId, request.user);
+  async appleCallback(
+    @Req()
+    request: Request & {
+      user: {
+        providerUserId: string;
+        email?: string;
+        fullName?: string;
+      };
+    },
+    @Res() response: Response,
+  ) {
+    const tokens = await this.auth.oauthLogin(
+      'apple',
+      request.user.providerUserId,
+      request.user,
+    );
     response.json(tokens);
   }
 }

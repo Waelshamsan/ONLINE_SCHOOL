@@ -4,7 +4,10 @@ import { PassportStrategy } from '@nestjs/passport';
 import { Strategy as AppleStrategy } from '@arendajaelu/nestjs-passport-apple';
 
 @Injectable()
-export class AppleOAuthStrategy extends PassportStrategy(AppleStrategy, 'apple') {
+export class AppleOAuthStrategy extends PassportStrategy(
+  AppleStrategy,
+  'apple',
+) {
   constructor(config: ConfigService) {
     super({
       clientID: config.getOrThrow<string>('APPLE_CLIENT_ID'),
@@ -17,13 +20,21 @@ export class AppleOAuthStrategy extends PassportStrategy(AppleStrategy, 'apple')
     });
   }
 
-  validate(_accessToken: string, _refreshToken: string, profile: {
-    id: string; email?: string; name?: { firstName?: string; lastName?: string };
-  }) {
+  validate(
+    _accessToken: string,
+    _refreshToken: string,
+    profile: {
+      id: string;
+      email?: string;
+      name?: { firstName?: string; lastName?: string };
+    },
+  ) {
     return {
       providerUserId: profile.id,
       email: profile.email,
-      fullName: [profile.name?.firstName, profile.name?.lastName].filter(Boolean).join(' '),
+      fullName: [profile.name?.firstName, profile.name?.lastName]
+        .filter(Boolean)
+        .join(' '),
     };
   }
 }

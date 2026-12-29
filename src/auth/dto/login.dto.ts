@@ -11,7 +11,10 @@ export class LoginDto {
   @Length(8, 128)
   password!: string;
 
-  @ApiProperty({ required: false, description: 'TOTP code or one-time backup code' })
+  @ApiProperty({
+    required: false,
+    description: 'TOTP code or one-time backup code',
+  })
   @IsOptional()
   @IsString()
   @Length(6, 32)

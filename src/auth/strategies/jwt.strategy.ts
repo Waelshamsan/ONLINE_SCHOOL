@@ -12,7 +12,10 @@ interface JwtPayload {
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor(config: ConfigService, private readonly prisma: PrismaService) {
+  constructor(
+    config: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
@@ -20,9 +23,18 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(payload: JwtPayload): Promise<{ id: string; role: string; email: string }> {
-    const user = await this.prisma.users.findUnique({ where: { id: payload.sub } });
-    if (!user || user.deleted_at || user.status !== 'active' || user.is_suspended) {
+  async validate(
+    payload: JwtPayload,
+  ): Promise<{ id: string; role: string; email: string }> {
+    const user = await this.prisma.users.findUnique({
+      where: { id: payload.sub },
+    });
+    if (
+      !user ||
+      user.deleted_at ||
+      user.status !== 'active' ||
+      user.is_suspended
+    ) {
       throw new UnauthorizedException('Account is unavailable');
     }
     return { id: user.id, role: user.role, email: user.email };

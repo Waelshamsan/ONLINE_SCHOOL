@@ -10,25 +10,39 @@ describe('AppleOAuthStrategy', () => {
       APPLE_PRIVATE_KEY: 'line1\\nline2',
       APPLE_CALLBACK_URL: 'http://localhost/apple/callback',
     };
-    const config = { getOrThrow: jest.fn((key: string) => values[key]) } as unknown as ConfigService;
+    const config = {
+      getOrThrow: jest.fn((key: string) => values[key]),
+    } as unknown as ConfigService;
     expect(() => new AppleOAuthStrategy(config)).not.toThrow();
     expect(config.getOrThrow).toHaveBeenCalledWith('APPLE_PRIVATE_KEY');
     expect(config.getOrThrow).toHaveBeenCalledWith('APPLE_CALLBACK_URL');
   });
 
   it('maps Apple profile and joins the supplied name', () => {
-    const strategy = Object.create(AppleOAuthStrategy.prototype) as AppleOAuthStrategy;
-    expect(strategy.validate('access', 'refresh', {
-      id: 'apple-1', email: 'apple@example.com',
-      name: { firstName: 'Apple', lastName: 'User' },
-    })).toEqual({
-      providerUserId: 'apple-1', email: 'apple@example.com', fullName: 'Apple User',
+    const strategy = Object.create(
+      AppleOAuthStrategy.prototype,
+    ) as AppleOAuthStrategy;
+    expect(
+      strategy.validate('access', 'refresh', {
+        id: 'apple-1',
+        email: 'apple@example.com',
+        name: { firstName: 'Apple', lastName: 'User' },
+      }),
+    ).toEqual({
+      providerUserId: 'apple-1',
+      email: 'apple@example.com',
+      fullName: 'Apple User',
     });
   });
 
   it('handles missing optional Apple profile fields', () => {
-    const strategy = Object.create(AppleOAuthStrategy.prototype) as AppleOAuthStrategy;
-    expect(strategy.validate('access', 'refresh', { id: 'apple-2' }))
-      .toEqual({ providerUserId: 'apple-2', email: undefined, fullName: '' });
+    const strategy = Object.create(
+      AppleOAuthStrategy.prototype,
+    ) as AppleOAuthStrategy;
+    expect(strategy.validate('access', 'refresh', { id: 'apple-2' })).toEqual({
+      providerUserId: 'apple-2',
+      email: undefined,
+      fullName: '',
+    });
   });
 });

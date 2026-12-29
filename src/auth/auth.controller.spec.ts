@@ -3,12 +3,27 @@ import { AuthService } from './auth.service';
 
 describe('AuthController', () => {
   let controller: AuthController;
-  let auth: jest.Mocked<Pick<AuthService, 'login' | 'refresh' | 'logout' | 'setupTwoFactor' | 'verifyTwoFactor' | 'me' | 'oauthLogin'>>;
+  let auth: jest.Mocked<
+    Pick<
+      AuthService,
+      | 'login'
+      | 'refresh'
+      | 'logout'
+      | 'setupTwoFactor'
+      | 'verifyTwoFactor'
+      | 'me'
+      | 'oauthLogin'
+    >
+  >;
 
   beforeEach(() => {
     auth = {
-      login: jest.fn(), refresh: jest.fn(), logout: jest.fn(),
-      setupTwoFactor: jest.fn(), verifyTwoFactor: jest.fn(), me: jest.fn(),
+      login: jest.fn(),
+      refresh: jest.fn(),
+      logout: jest.fn(),
+      setupTwoFactor: jest.fn(),
+      verifyTwoFactor: jest.fn(),
+      me: jest.fn(),
       oauthLogin: jest.fn(),
     };
     controller = new AuthController(auth as unknown as AuthService);
@@ -16,41 +31,60 @@ describe('AuthController', () => {
 
   it('handles login and forwards request metadata', async () => {
     const dto = { email: 'a@b.com', password: 'password123' };
-    const request = { ip: '127.0.0.1', headers: { 'user-agent': 'jest' } } as never;
+    const request = {
+      ip: '127.0.0.1',
+      headers: { 'user-agent': 'jest' },
+    } as never;
     auth.login.mockResolvedValue({ accessToken: 'a' } as never);
-    await expect(controller.login(dto, request)).resolves.toEqual({ accessToken: 'a' });
-    expect(auth.login).toHaveBeenCalledWith(dto, { ip: '127.0.0.1', userAgent: 'jest' });
+    await expect(controller.login(dto, request)).resolves.toEqual({
+      accessToken: 'a',
+    });
+    expect(auth.login).toHaveBeenCalledWith(dto, {
+      ip: '127.0.0.1',
+      userAgent: 'jest',
+    });
   });
 
   it('handles refresh', async () => {
     auth.refresh.mockResolvedValue({ accessToken: 'next' } as never);
-    await expect(controller.refresh({ refreshToken: 'token' })).resolves.toEqual({ accessToken: 'next' });
+    await expect(
+      controller.refresh({ refreshToken: 'token' }),
+    ).resolves.toEqual({ accessToken: 'next' });
     expect(auth.refresh).toHaveBeenCalledWith('token');
   });
 
   it('handles logout', async () => {
     auth.logout.mockResolvedValue({ success: true });
-    await expect(controller.logout({ refreshToken: 'token' })).resolves.toEqual({ success: true });
+    await expect(controller.logout({ refreshToken: 'token' })).resolves.toEqual(
+      { success: true },
+    );
     expect(auth.logout).toHaveBeenCalledWith('token');
   });
 
   it('starts 2FA setup for the authenticated user', async () => {
     auth.setupTwoFactor.mockResolvedValue({ secret: 's' } as never);
-    await expect(controller.setup({ id: 'u1', role: 'student', email: 'a@b.com' })).resolves.toEqual({ secret: 's' });
+    await expect(
+      controller.setup({ id: 'u1', role: 'student', email: 'a@b.com' }),
+    ).resolves.toEqual({ secret: 's' });
     expect(auth.setupTwoFactor).toHaveBeenCalledWith('u1');
   });
 
   it('verifies 2FA for the authenticated user', async () => {
     auth.verifyTwoFactor.mockResolvedValue({ enabled: true } as never);
-    await expect(controller.verify(
-      { id: 'u1', role: 'student', email: 'a@b.com' }, { code: '123456' },
-    )).resolves.toEqual({ enabled: true });
+    await expect(
+      controller.verify(
+        { id: 'u1', role: 'student', email: 'a@b.com' },
+        { code: '123456' },
+      ),
+    ).resolves.toEqual({ enabled: true });
     expect(auth.verifyTwoFactor).toHaveBeenCalledWith('u1', '123456');
   });
 
   it('returns current user details', async () => {
     auth.me.mockResolvedValue({ id: 'u1' } as never);
-    await expect(controller.me({ id: 'u1', role: 'student', email: 'a@b.com' })).resolves.toEqual({ id: 'u1' });
+    await expect(
+      controller.me({ id: 'u1', role: 'student', email: 'a@b.com' }),
+    ).resolves.toEqual({ id: 'u1' });
     expect(auth.me).toHaveBeenCalledWith('u1');
   });
 
@@ -62,11 +96,16 @@ describe('AuthController', () => {
     const tokens = { accessToken: 'google-access' };
     auth.oauthLogin.mockResolvedValue(tokens as never);
     const response = { json: jest.fn() };
-    await controller.googleCallback({
-      user: { providerUserId: 'g1', email: 'a@b.com', fullName: 'A' },
-    } as never, response as never);
+    await controller.googleCallback(
+      {
+        user: { providerUserId: 'g1', email: 'a@b.com', fullName: 'A' },
+      } as never,
+      response as never,
+    );
     expect(auth.oauthLogin).toHaveBeenCalledWith('google', 'g1', {
-      providerUserId: 'g1', email: 'a@b.com', fullName: 'A',
+      providerUserId: 'g1',
+      email: 'a@b.com',
+      fullName: 'A',
     });
     expect(response.json).toHaveBeenCalledWith(tokens);
   });
@@ -79,11 +118,16 @@ describe('AuthController', () => {
     const tokens = { accessToken: 'apple-access' };
     auth.oauthLogin.mockResolvedValue(tokens as never);
     const response = { json: jest.fn() };
-    await controller.appleCallback({
-      user: { providerUserId: 'a1', email: 'a@b.com', fullName: 'A' },
-    } as never, response as never);
+    await controller.appleCallback(
+      {
+        user: { providerUserId: 'a1', email: 'a@b.com', fullName: 'A' },
+      } as never,
+      response as never,
+    );
     expect(auth.oauthLogin).toHaveBeenCalledWith('apple', 'a1', {
-      providerUserId: 'a1', email: 'a@b.com', fullName: 'A',
+      providerUserId: 'a1',
+      email: 'a@b.com',
+      fullName: 'A',
     });
     expect(response.json).toHaveBeenCalledWith(tokens);
   });

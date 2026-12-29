@@ -1,5 +1,9 @@
 import { Reflector } from '@nestjs/core';
-import { RolesGuard, REQUIRED_PERMISSIONS, REQUIRED_ROLES } from './roles.guard';
+import {
+  RolesGuard,
+  REQUIRED_PERMISSIONS,
+  REQUIRED_ROLES,
+} from './roles.guard';
 import { PrismaService } from '../../prisma/prisma.service';
 
 describe('RolesGuard', () => {
@@ -20,7 +24,10 @@ describe('RolesGuard', () => {
   beforeEach(() => {
     reflector = { getAllAndOverride: jest.fn().mockReturnValue(undefined) };
     prisma = { user_roles: { findMany: jest.fn() } };
-    guard = new RolesGuard(reflector as unknown as Reflector, prisma as unknown as PrismaService);
+    guard = new RolesGuard(
+      reflector as unknown as Reflector,
+      prisma as unknown as PrismaService,
+    );
   });
 
   it('allows routes without role or permission metadata', async () => {
@@ -29,12 +36,16 @@ describe('RolesGuard', () => {
   });
 
   it('denies a protected route without an authenticated user', async () => {
-    reflector.getAllAndOverride.mockImplementation((key) => key === REQUIRED_ROLES ? ['admin'] : []);
+    reflector.getAllAndOverride.mockImplementation((key) =>
+      key === REQUIRED_ROLES ? ['admin'] : [],
+    );
     await expect(guard.canActivate(context())).resolves.toBe(false);
   });
 
   it('allows a user with a required role', async () => {
-    reflector.getAllAndOverride.mockImplementation((key) => key === REQUIRED_ROLES ? ['admin'] : []);
+    reflector.getAllAndOverride.mockImplementation((key) =>
+      key === REQUIRED_ROLES ? ['admin'] : [],
+    );
     prisma.user_roles.findMany.mockResolvedValue([
       { roles: { code: 'admin', role_permissions: [] } },
     ]);
@@ -42,7 +53,9 @@ describe('RolesGuard', () => {
   });
 
   it('denies a user without a required role', async () => {
-    reflector.getAllAndOverride.mockImplementation((key) => key === REQUIRED_ROLES ? ['admin'] : []);
+    reflector.getAllAndOverride.mockImplementation((key) =>
+      key === REQUIRED_ROLES ? ['admin'] : [],
+    );
     prisma.user_roles.findMany.mockResolvedValue([
       { roles: { code: 'teacher', role_permissions: [] } },
     ]);
@@ -50,17 +63,31 @@ describe('RolesGuard', () => {
   });
 
   it('checks required permissions across assigned roles', async () => {
-    reflector.getAllAndOverride.mockImplementation((key) => key === REQUIRED_PERMISSIONS ? ['users.read'] : []);
+    reflector.getAllAndOverride.mockImplementation((key) =>
+      key === REQUIRED_PERMISSIONS ? ['users.read'] : [],
+    );
     prisma.user_roles.findMany.mockResolvedValue([
-      { roles: { code: 'admin', role_permissions: [{ permissions: { code: 'users.read' } }] } },
+      {
+        roles: {
+          code: 'admin',
+          role_permissions: [{ permissions: { code: 'users.read' } }],
+        },
+      },
     ]);
     await expect(guard.canActivate(context({ id: 'u1' }))).resolves.toBe(true);
   });
 
   it('denies missing permissions', async () => {
-    reflector.getAllAndOverride.mockImplementation((key) => key === REQUIRED_PERMISSIONS ? ['users.write'] : []);
+    reflector.getAllAndOverride.mockImplementation((key) =>
+      key === REQUIRED_PERMISSIONS ? ['users.write'] : [],
+    );
     prisma.user_roles.findMany.mockResolvedValue([
-      { roles: { code: 'teacher', role_permissions: [{ permissions: { code: 'users.read' } }] } },
+      {
+        roles: {
+          code: 'teacher',
+          role_permissions: [{ permissions: { code: 'users.read' } }],
+        },
+      },
     ]);
     await expect(guard.canActivate(context({ id: 'u1' }))).resolves.toBe(false);
   });
