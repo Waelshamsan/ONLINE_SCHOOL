@@ -69,8 +69,7 @@
     "@types/passport": "^1.0.17",
     "@types/passport-jwt": "^4.0.1",
     "@types/passport-google-oauth20": "^2.0.16",
-    "@types/qrcode": "^1.5.5",
-    "jest-mock-extended": "^3.0.5"
+    "@types/qrcode": "^1.5.5"
   },
   "jest": {
     "moduleFileExtensions": [
