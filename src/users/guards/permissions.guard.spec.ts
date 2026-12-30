@@ -4,7 +4,7 @@ import { PermissionsGuard } from './permissions.guard';
 import { PrismaService } from '../../prisma/prisma.service';
 
 describe('PermissionsGuard', () => {
-  const makeContext = (handler: Function, request: unknown): ExecutionContext =>
+  const makeContext = (handler: (...args: never[]) => unknown, request: unknown): ExecutionContext =>
     ({
       getHandler: () => handler,
       getClass: () => class Test {},
