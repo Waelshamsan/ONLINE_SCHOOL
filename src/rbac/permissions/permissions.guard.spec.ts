@@ -8,8 +8,9 @@ describe('RBAC permission enforcement', () => {
     const reflector = { getAllAndOverride: jest.fn().mockReturnValue(['roles.create']) };
     const prisma = { user_roles: { findMany: jest.fn().mockResolvedValue([{ roles: { role_permissions: [] } }]) } };
     const guard = new PermissionsGuard(reflector as unknown as Reflector, prisma as unknown as PrismaService);
+    const handler = function createRole() { return undefined; };
     const context = {
-      getHandler: function createRole() { return undefined; },
+      getHandler: () => handler,
       getClass: () => class RolesController {},
       switchToHttp: () => ({ getRequest: () => ({ user: { id: 'u1' }, params: { id: 'r1' } }) }),
     } as unknown as ExecutionContext;
