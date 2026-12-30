@@ -1,5 +1,6 @@
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
+import { CreateUserDto } from './dto/create-user.dto';
 
 describe('UsersController', () => {
   const makeController = () => {
@@ -44,7 +45,7 @@ describe('UsersController', () => {
 
   it('creates a user', async () => {
     const { controller, users } = makeController();
-    const dto = { email: 'a@example.com', full_name: 'A', role: 'student' };
+    const dto: CreateUserDto = { email: 'a@example.com', full_name: 'A', role: 'student' };
     await controller.create(dto);
     expect(users.create).toHaveBeenCalledWith(dto);
   });
