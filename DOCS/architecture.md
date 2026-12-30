@@ -582,6 +582,7 @@ ADR-023: Read Replicas لاحقاً.
 ADR-024: Kubernetes لاحقاً.
 ADR-025: CDN لاحقاً.
 ADR-026: Prisma 7 Driver Adapter + process.env Fallback + moduleFormat=cjs.
+ADR-027: AuthModule — Apple OAuth POST, 2FA Mandatory Roles, @arendajaelu/nestjs-passport-apple.
 
 ================================================================================
 15. Open Questions (أسئلة مفتوحة — تحتاج قراراً)
