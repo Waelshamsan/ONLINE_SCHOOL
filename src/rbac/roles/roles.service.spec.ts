@@ -1,19 +1,52 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { RolesService } from './roles.service';
 import { PrismaService } from '../../prisma/prisma.service';
-import { mockDeep, DeepMockProxy } from 'jest-mock-extended';
+
+type RolesPrismaMock = {
+  roles: {
+    findMany: jest.Mock;
+    findUnique: jest.Mock;
+    create: jest.Mock;
+    update: jest.Mock;
+    delete: jest.Mock;
+  };
+  permissions: { count: jest.Mock };
+  role_permissions: {
+    findMany: jest.Mock;
+    deleteMany: jest.Mock;
+    createMany: jest.Mock;
+  };
+  $transaction: jest.Mock;
+};
 
 describe('RolesService', () => {
   let service: RolesService;
-  let prisma: DeepMockProxy<PrismaService>;
+  let prisma: RolesPrismaMock;
 
   beforeEach(() => {
-    prisma = mockDeep<PrismaService>();
+    prisma = {
+      roles: {
+        findMany: jest.fn(),
+        findUnique: jest.fn(),
+        create: jest.fn(),
+        update: jest.fn(),
+        delete: jest.fn(),
+      },
+      permissions: { count: jest.fn() },
+      role_permissions: {
+        findMany: jest.fn(),
+        deleteMany: jest.fn(),
+        createMany: jest.fn(),
+      },
+      $transaction: jest.fn(),
+    };
     prisma.$transaction.mockImplementation(async (operation) => {
-      if (typeof operation === 'function') return operation(prisma);
+      if (typeof operation === 'function') {
+        return operation(prisma as unknown as PrismaService);
+      }
       return Promise.all(operation);
     });
-    service = new RolesService(prisma);
+    service = new RolesService(prisma as unknown as PrismaService);
   });
 
   it('lists roles and returns a role by id', async () => {
@@ -82,3 +115,4 @@ describe('RolesService', () => {
     expect(prisma.role_permissions.createMany).not.toHaveBeenCalled();
   });
 });
+
