@@ -16,7 +16,7 @@ describe('RolesController', () => {
     const update = { name_en: 'Updated' };
     const set = { permission_ids: ['p1'] };
     await controller.findAll();
-    await controller.findOne('r1');
+    await controller.getRole('r1');
     await controller.create(dto);
     await controller.update('r1', update);
     await controller.remove('r1');
