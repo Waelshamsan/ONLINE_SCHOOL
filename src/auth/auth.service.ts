@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Optional,
   UnauthorizedException,
   ForbiddenException,
   BadRequestException,
@@ -18,6 +19,8 @@ import { authenticator } from 'otplib';
 import QRCode from 'qrcode';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoginDto } from './dto/login.dto';
+import { ConnectionManager } from '../tenants/connection-manager.service';
+import type { TenantContext } from '../tenants/tenant.types';
 import {
   MANDATORY_2FA_ROLES,
   REFRESH_TOKEN_TTL_DAYS,
@@ -29,6 +32,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
+    @Optional() private readonly connections?: ConnectionManager,
   ) {}
 
   private encryptSecret(secret: string): string {
@@ -85,6 +89,7 @@ export class AuthService {
   private async issueTokens(
     user: { id: string; role: string; email: string },
     metadata: {
+      schoolId?: string;
       deviceType?: string;
       deviceName?: string;
       ip?: string;
@@ -92,7 +97,7 @@ export class AuthService {
     },
   ) {
     const accessToken = await this.jwt.signAsync(
-      { sub: user.id, role: user.role, email: user.email },
+      { sub: user.id, role: user.role, email: user.email, ...(metadata.schoolId ? { school_id: metadata.schoolId } : {}) },
       { secret: this.config.getOrThrow('JWT_SECRET'), expiresIn: '15m' },
     );
     const refreshToken = randomBytes(48).toString('base64url');
@@ -111,8 +116,11 @@ export class AuthService {
     return { accessToken, refreshToken, expiresIn: 900 };
   }
 
-  async login(dto: LoginDto, metadata: { ip?: string; userAgent?: string }) {
-    const user = await this.prisma.users.findUnique({
+  async login(dto: LoginDto, metadata: { ip?: string; userAgent?: string; tenant?: TenantContext }) {
+    const db = metadata.tenant && this.connections
+      ? await this.connections.getClient(metadata.tenant.school_id)
+      : this.prisma;
+    const user = await db.users.findUnique({
       where: { email: dto.email.toLowerCase() },
     });
     if (
@@ -166,13 +174,13 @@ export class AuthService {
         throw new UnauthorizedException('Invalid 2FA code');
     }
 
-    await this.prisma.users.update({
+    await db.users.update({
       where: { id: user.id },
       data: { last_login_at: new Date() },
     });
     return this.issueTokens(
       { id: user.id, role: user.role, email: user.email },
-      { ...metadata, deviceType: dto.deviceType, deviceName: dto.deviceName },
+      { ...metadata, schoolId: metadata.tenant?.school_id, deviceType: dto.deviceType, deviceName: dto.deviceName },
     );
   }
 
