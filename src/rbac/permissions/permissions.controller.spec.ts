@@ -10,7 +10,7 @@ describe('PermissionsController', () => {
     const create = { code: 'users.view', module: 'users' };
     const update = { description: 'Updated' };
     await controller.findAll();
-    await controller.findOne('p1');
+    await controller.getPermission('p1');
     await controller.create(create);
     await controller.update('p1', update);
     await controller.remove('p1');
