@@ -19,7 +19,7 @@ describe('ListUsersDto', () => {
     expect(errors.map((error) => error.property)).toEqual(expect.arrayContaining(['limit', 'sort', 'order', 'cursor', 'role', 'status']));
   });
 
-  it('accepts boolean values and rejects invalid boolean conversions', async () => {
+  it('accepts booleans and normalizes unrecognized boolean strings to false', async () => {
     const valid = plainToInstance(ListUsersDto, { is_suspended: true, includeDeleted: false });
     await expect(validate(valid)).resolves.toHaveLength(0);
     const invalid = plainToInstance(ListUsersDto, { is_suspended: 'yes', includeDeleted: 'yes' });
