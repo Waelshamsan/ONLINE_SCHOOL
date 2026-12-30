@@ -14,13 +14,18 @@ describe('UsersController', () => {
       hasPermission: jest.fn().mockResolvedValue(true),
       assertCanSuspend: jest.fn(),
     };
-    return { controller: new UsersController(users as unknown as UsersService), users };
+    return {
+      controller: new UsersController(users as unknown as UsersService),
+      users,
+    };
   };
 
   it('delegates listing to the service', async () => {
     const { controller, users } = makeController();
     const query = { limit: 10 };
-    await expect(controller.findAll(query as never)).resolves.toEqual({ data: [] });
+    await expect(controller.findAll(query as never)).resolves.toEqual({
+      data: [],
+    });
     expect(users.findAll).toHaveBeenCalledWith(query);
   });
 
@@ -33,7 +38,10 @@ describe('UsersController', () => {
   it('updates the current user profile', async () => {
     const { controller, users } = makeController();
     const dto = { full_name: 'Updated' };
-    await controller.updateMe({ id: 'u1', role: 'teacher', email: 't@example.com' }, dto);
+    await controller.updateMe(
+      { id: 'u1', role: 'teacher', email: 't@example.com' },
+      dto,
+    );
     expect(users.updateMe).toHaveBeenCalledWith('u1', dto);
   });
 
@@ -45,7 +53,11 @@ describe('UsersController', () => {
 
   it('creates a user', async () => {
     const { controller, users } = makeController();
-    const dto: CreateUserDto = { email: 'a@example.com', full_name: 'A', role: 'student' };
+    const dto: CreateUserDto = {
+      email: 'a@example.com',
+      full_name: 'A',
+      role: 'student',
+    };
     await controller.create(dto);
     expect(users.create).toHaveBeenCalledWith(dto);
   });
@@ -53,7 +65,11 @@ describe('UsersController', () => {
   it('updates a user and checks the suspension permission', async () => {
     const { controller, users } = makeController();
     const dto = { is_suspended: true };
-    await controller.update('u1', dto, { id: 'actor', role: 'admin', email: 'a@example.com' });
+    await controller.update('u1', dto, {
+      id: 'actor',
+      role: 'admin',
+      email: 'a@example.com',
+    });
     expect(users.hasPermission).toHaveBeenCalledWith('actor', 'users.suspend');
     expect(users.assertCanSuspend).toHaveBeenCalledWith(true, true);
     expect(users.update).toHaveBeenCalledWith('u1', dto);
@@ -62,7 +78,11 @@ describe('UsersController', () => {
   it('updates without a suspension field', async () => {
     const { controller, users } = makeController();
     const dto = { full_name: 'Updated' };
-    await controller.update('u1', dto, { id: 'actor', role: 'admin', email: 'a@example.com' });
+    await controller.update('u1', dto, {
+      id: 'actor',
+      role: 'admin',
+      email: 'a@example.com',
+    });
     expect(users.hasPermission).toHaveBeenCalledWith('actor', 'users.suspend');
     expect(users.assertCanSuspend).toHaveBeenCalledWith(undefined, true);
   });
