@@ -30,6 +30,11 @@ jobs:
         env:
           DATABASE_URL: "postgresql://placeholder:placeholder@localhost:5432/placeholder"
 
+      - name: Generate Central Prisma Client
+        run: npm run prisma:central:generate
+        env:
+          CENTRAL_DATABASE_URL: "postgresql://placeholder:placeholder@localhost:5432/placeholder"
+
       - name: Check formatting
         run: npm run format:check
 
