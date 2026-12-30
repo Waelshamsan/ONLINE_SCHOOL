@@ -35,6 +35,7 @@ export class AuthController {
     return this.auth.login(dto, {
       ip: request.ip,
       userAgent: request.headers['user-agent'],
+      tenant: request.tenant,
     });
   }
 
