@@ -95,6 +95,7 @@ export class AuthService {
       ip?: string;
       userAgent?: string;
     },
+    db: PrismaService | import('../generated/prisma/client').PrismaClient = this.prisma,
   ) {
     const accessToken = await this.jwt.signAsync(
       { sub: user.id, role: user.role, email: user.email, ...(metadata.schoolId ? { school_id: metadata.schoolId } : {}) },
@@ -102,7 +103,7 @@ export class AuthService {
     );
     const refreshToken = randomBytes(48).toString('base64url');
     const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_DAYS * 86400000);
-    await this.prisma.sessions.create({
+    await db.sessions.create({
       data: {
         user_id: user.id,
         device_type: metadata.deviceType?.slice(0, 20) || 'web',
@@ -163,7 +164,7 @@ export class AuthService {
         const index = codes.findIndex((code) => code === supplied);
         if (index >= 0) {
           codes.splice(index, 1);
-          await this.prisma.users.update({
+          await db.users.update({
             where: { id: user.id },
             data: { backup_codes: codes },
           });
@@ -181,6 +182,7 @@ export class AuthService {
     return this.issueTokens(
       { id: user.id, role: user.role, email: user.email },
       { ...metadata, schoolId: metadata.tenant?.school_id, deviceType: dto.deviceType, deviceName: dto.deviceName },
+      db as PrismaService,
     );
   }
 
