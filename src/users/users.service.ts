@@ -23,7 +23,7 @@ export class UsersService {
     if(q.cursor) { const c=this.decode(q.cursor,sort), op=order==='asc'?'gt':'lt', value=sort==='created_at'?new Date(c.value):c.value;
       where.OR=[{[sort]:{[op]:value}},{[sort]:value,id:{[op]:c.id}}]; }
     const limit=q.limit??20;
-    const rows=await this.prisma.users.findMany({where:where as never,select:USER_SELECT,orderBy:[{[sort]:order},{id:order}],take:limit+1});
+    const rows=await this.prisma.users.findMany({where:where as never,select:USER_SELECT,orderBy:[{[sort]:order},{id:order}] as never,take:limit+1});
     const hasMore=rows.length>limit, data=hasMore?rows.slice(0,limit):rows, last=data[data.length-1] as Record<string,unknown>|undefined;
     const value=last?.[sort];
     return {data,nextCursor:hasMore&&last?this.encode(value instanceof Date?value.toISOString():value,last.id as string):null,hasMore};
