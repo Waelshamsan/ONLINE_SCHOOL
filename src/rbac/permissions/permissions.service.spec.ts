@@ -1,16 +1,14 @@
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PermissionsService } from './permissions.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { mockDeep, DeepMockProxy } from 'jest-mock-extended';
 
 describe('PermissionsService', () => {
   let service: PermissionsService;
-  let prisma: jest.Mocked<PrismaService>;
+  let prisma: DeepMockProxy<PrismaService>;
 
   beforeEach(() => {
-    prisma = {
-      permissions: { findMany: jest.fn(), findUnique: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
-      role_permissions: { count: jest.fn() },
-    } as unknown as jest.Mocked<PrismaService>;
+    prisma = mockDeep<PrismaService>();
     service = new PermissionsService(prisma);
   });
 
