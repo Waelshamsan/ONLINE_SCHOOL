@@ -36,7 +36,7 @@ export class RolesController {
   @Get(':id')
   @Permissions('roles.view')
   @ApiOperation({ summary: 'Get one role' })
-  findOne(@Param('id', ParseUUIDPipe) id: string) { return this.roles.findOne(id); }
+  getRole(@Param('id', ParseUUIDPipe) id: string) { return this.roles.findOne(id); }
 
   @Post()
   @Permissions('roles.create')
