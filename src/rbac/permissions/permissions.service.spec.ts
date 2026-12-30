@@ -1,15 +1,34 @@
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PermissionsService } from './permissions.service';
 import { PrismaService } from '../../prisma/prisma.service';
-import { mockDeep, DeepMockProxy } from 'jest-mock-extended';
+
+type PermissionsPrismaMock = {
+  permissions: {
+    findMany: jest.Mock;
+    findUnique: jest.Mock;
+    create: jest.Mock;
+    update: jest.Mock;
+    delete: jest.Mock;
+  };
+  role_permissions: { count: jest.Mock };
+};
 
 describe('PermissionsService', () => {
   let service: PermissionsService;
-  let prisma: DeepMockProxy<PrismaService>;
+  let prisma: PermissionsPrismaMock;
 
   beforeEach(() => {
-    prisma = mockDeep<PrismaService>();
-    service = new PermissionsService(prisma);
+    prisma = {
+      permissions: {
+        findMany: jest.fn(),
+        findUnique: jest.fn(),
+        create: jest.fn(),
+        update: jest.fn(),
+        delete: jest.fn(),
+      },
+      role_permissions: { count: jest.fn() },
+    };
+    service = new PermissionsService(prisma as unknown as PrismaService);
   });
 
   it('lists permissions and returns one permission', async () => {
@@ -57,3 +76,4 @@ describe('PermissionsService', () => {
     await expect(service.remove('p1')).rejects.toBeInstanceOf(ConflictException);
   });
 });
+
