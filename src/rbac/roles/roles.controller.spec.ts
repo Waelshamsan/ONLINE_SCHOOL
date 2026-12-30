@@ -4,10 +4,18 @@ import { RolesService } from './roles.service';
 describe('RolesController', () => {
   const setup = () => {
     const roles = {
-      findAll: jest.fn(), findOne: jest.fn(), create: jest.fn(), update: jest.fn(),
-      remove: jest.fn(), getPermissions: jest.fn(), setPermissions: jest.fn(),
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      remove: jest.fn(),
+      getPermissions: jest.fn(),
+      setPermissions: jest.fn(),
     };
-    return { controller: new RolesController(roles as unknown as RolesService), roles };
+    return {
+      controller: new RolesController(roles as unknown as RolesService),
+      roles,
+    };
   };
 
   it('delegates all seven endpoints', async () => {

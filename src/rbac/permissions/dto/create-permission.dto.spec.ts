@@ -4,7 +4,11 @@ import { CreatePermissionDto } from './create-permission.dto';
 
 describe('CreatePermissionDto', () => {
   it('accepts valid permission data', async () => {
-    const dto = plainToInstance(CreatePermissionDto, { code: 'users.view', module: 'users', description: 'View users' });
+    const dto = plainToInstance(CreatePermissionDto, {
+      code: 'users.view',
+      module: 'users',
+      description: 'View users',
+    });
     await expect(validate(dto)).resolves.toHaveLength(0);
   });
 

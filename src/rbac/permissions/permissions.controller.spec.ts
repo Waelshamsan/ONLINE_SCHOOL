@@ -4,9 +4,15 @@ import { PermissionsService } from './permissions.service';
 describe('PermissionsController', () => {
   it('delegates all five endpoints', async () => {
     const service = {
-      findAll: jest.fn(), findOne: jest.fn(), create: jest.fn(), update: jest.fn(), remove: jest.fn(),
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      remove: jest.fn(),
     };
-    const controller = new PermissionsController(service as unknown as PermissionsService);
+    const controller = new PermissionsController(
+      service as unknown as PermissionsService,
+    );
     const create = { code: 'users.view', module: 'users' };
     const update = { description: 'Updated' };
     await controller.findAll();

@@ -4,7 +4,10 @@ import { UpdatePermissionDto } from './update-permission.dto';
 
 describe('UpdatePermissionDto', () => {
   it('accepts optional description and module fields', async () => {
-    const dto = plainToInstance(UpdatePermissionDto, { description: 'Updated', module: 'accounts' });
+    const dto = plainToInstance(UpdatePermissionDto, {
+      description: 'Updated',
+      module: 'accounts',
+    });
     await expect(validate(dto)).resolves.toHaveLength(0);
   });
 

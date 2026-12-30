@@ -1,4 +1,9 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreatePermissionDto } from './dto/create-permission.dto';
 import { UpdatePermissionDto } from './dto/update-permission.dto';
@@ -12,7 +17,9 @@ export class PermissionsService {
   }
 
   async findOne(id: string) {
-    const permission = await this.prisma.permissions.findUnique({ where: { id } });
+    const permission = await this.prisma.permissions.findUnique({
+      where: { id },
+    });
     if (!permission) throw new NotFoundException('Permission not found');
     return permission;
   }
@@ -21,7 +28,8 @@ export class PermissionsService {
     try {
       return await this.prisma.permissions.create({ data: dto });
     } catch (error) {
-      if (this.isCode(error, 'P2002')) throw new ConflictException('Permission code already exists');
+      if (this.isCode(error, 'P2002'))
+        throw new ConflictException('Permission code already exists');
       throw error;
     }
   }
@@ -33,19 +41,31 @@ export class PermissionsService {
 
   async remove(id: string) {
     await this.findOne(id);
-    const linked = await this.prisma.role_permissions.count({ where: { permission_id: id } });
-    if (linked > 0) throw new ForbiddenException('Permission is assigned to one or more roles');
+    const linked = await this.prisma.role_permissions.count({
+      where: { permission_id: id },
+    });
+    if (linked > 0)
+      throw new ForbiddenException(
+        'Permission is assigned to one or more roles',
+      );
     try {
       await this.prisma.permissions.delete({ where: { id } });
       return { success: true };
     } catch (error) {
-      if (this.isCode(error, 'P2003')) throw new ConflictException('Permission is still referenced');
-      if (this.isCode(error, 'P2025')) throw new NotFoundException('Permission not found');
+      if (this.isCode(error, 'P2003'))
+        throw new ConflictException('Permission is still referenced');
+      if (this.isCode(error, 'P2025'))
+        throw new NotFoundException('Permission not found');
       throw error;
     }
   }
 
   private isCode(error: unknown, code: string): boolean {
-    return typeof error === 'object' && error !== null && 'code' in error && error.code === code;
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === code
+    );
   }
 }

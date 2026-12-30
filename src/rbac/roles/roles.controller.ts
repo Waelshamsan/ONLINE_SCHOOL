@@ -1,5 +1,21 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { Permissions } from '../../users/decorators/permissions.decorator';
 import { PermissionsGuard } from '../../users/guards/permissions.guard';
@@ -19,37 +35,52 @@ export class RolesController {
   @Permissions('roles.view')
   @ApiOperation({ summary: 'List roles' })
   @ApiResponse({ status: 200, description: 'Roles list' })
-  findAll() { return this.roles.findAll(); }
+  findAll() {
+    return this.roles.findAll();
+  }
 
   @Get(':id/permissions')
   @Permissions('roles.view')
   @ApiOperation({ summary: 'List permissions assigned to a role' })
-  getPermissions(@Param('id', ParseUUIDPipe) id: string) { return this.roles.getPermissions(id); }
+  getPermissions(@Param('id', ParseUUIDPipe) id: string) {
+    return this.roles.getPermissions(id);
+  }
 
   @Put(':id/permissions')
   @Permissions('roles.edit')
   @ApiOperation({ summary: 'Replace permissions assigned to a role' })
-  setPermissions(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SetRolePermissionsDto) {
+  setPermissions(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SetRolePermissionsDto,
+  ) {
     return this.roles.setPermissions(id, dto.permission_ids);
   }
 
   @Get(':id')
   @Permissions('roles.view')
   @ApiOperation({ summary: 'Get one role' })
-  getRole(@Param('id', ParseUUIDPipe) id: string) { return this.roles.findOne(id); }
+  getRole(@Param('id', ParseUUIDPipe) id: string) {
+    return this.roles.findOne(id);
+  }
 
   @Post()
   @Permissions('roles.create')
   @ApiOperation({ summary: 'Create a custom role' })
-  create(@Body() dto: CreateRoleDto) { return this.roles.create(dto); }
+  create(@Body() dto: CreateRoleDto) {
+    return this.roles.create(dto);
+  }
 
   @Patch(':id')
   @Permissions('roles.edit')
   @ApiOperation({ summary: 'Update role names; role code is immutable' })
-  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateRoleDto) { return this.roles.update(id, dto); }
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateRoleDto) {
+    return this.roles.update(id, dto);
+  }
 
   @Delete(':id')
   @Permissions('roles.delete')
   @ApiOperation({ summary: 'Delete a custom role' })
-  remove(@Param('id', ParseUUIDPipe) id: string) { return this.roles.remove(id); }
+  remove(@Param('id', ParseUUIDPipe) id: string) {
+    return this.roles.remove(id);
+  }
 }
