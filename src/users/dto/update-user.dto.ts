@@ -8,6 +8,6 @@ export class UpdateUserDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(50) national_id?: string;
   @ApiPropertyOptional({enum:['ar','en']}) @IsOptional() @IsIn(['ar','en']) preferred_language?: string;
   @ApiPropertyOptional({enum:SCHOOL_ROLES}) @IsOptional() @IsIn(SCHOOL_ROLES) role?: (typeof SCHOOL_ROLES)[number];
-  @ApiPropertyOptional() @IsOptional() @IsIn(['active','disabled','pending']) status?: string;
+  @ApiPropertyOptional() @IsOptional() @IsIn(['active','suspended','pending']) status?: string;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() is_suspended?: boolean;
 }
