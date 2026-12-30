@@ -104,5 +104,8 @@
       "<rootDir>/src/generated/prisma/",
       "<rootDir>/src/types/"
     ]
+  },
+  "prisma": {
+    "seed": "ts-node prisma/seed.ts"
   }
 }
