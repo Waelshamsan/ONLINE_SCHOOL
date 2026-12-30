@@ -23,7 +23,7 @@ export class PermissionsController {
   @Get(':id')
   @Permissions('permissions.view')
   @ApiOperation({ summary: 'Get one permission' })
-  findOne(@Param('id', ParseUUIDPipe) id: string) { return this.permissions.findOne(id); }
+  getPermission(@Param('id', ParseUUIDPipe) id: string) { return this.permissions.findOne(id); }
 
   @Post()
   @Permissions('permissions.create')
