@@ -1,4 +1,4 @@
-import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
+import { Global, MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
 import { CentralPrismaModule } from '../central/central-prisma.module';
 import { AuthModule } from '../auth/auth.module';
 import { ConnectionManager } from './connection-manager.service';
@@ -7,8 +7,9 @@ import { TenantProvisioningService } from './tenant-provisioning.service';
 import { TenantsController } from './tenants.controller';
 import { TenantsService } from './tenants.service';
 
+@Global()
 @Module({
-  imports: [CentralPrismaModule, AuthModule],
+  imports: [CentralPrismaModule],
   controllers: [TenantsController],
   providers: [ConnectionManager, TenantMiddleware, TenantProvisioningService, TenantsService],
   exports: [ConnectionManager],
