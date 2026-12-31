@@ -4,7 +4,6 @@ import {
   REQUIRED_PERMISSIONS,
   REQUIRED_ROLES,
 } from './roles.guard';
-import { PrismaService } from '../../prisma/prisma.service';
 import { CentralPrismaService } from '../../central/central-prisma.service';
 
 describe('RolesGuard', () => {
@@ -34,7 +33,6 @@ describe('RolesGuard', () => {
     connections = { getClient: jest.fn().mockResolvedValue(prisma) };
     guard = new RolesGuard(
       reflector as unknown as Reflector,
-      prisma as unknown as PrismaService,
       connections as never,
       central as unknown as CentralPrismaService,
     );
