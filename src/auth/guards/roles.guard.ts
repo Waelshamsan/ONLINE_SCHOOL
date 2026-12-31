@@ -1,6 +1,5 @@
 import { CanActivate, ExecutionContext, Injectable, Optional } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { PrismaService } from '../../prisma/prisma.service';
 import { CentralPrismaService } from '../../central/central-prisma.service';
 import { ConnectionManager } from '../../tenants/connection-manager.service';
 
@@ -13,7 +12,6 @@ interface GuardUser { id: string; role?: string; school_id?: string; }
 export class RolesGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    private readonly prisma: PrismaService,
     @Optional() private readonly connections?: ConnectionManager,
     @Optional() private readonly central?: CentralPrismaService,
   ) {}
