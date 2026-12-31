@@ -31,9 +31,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       return { id: developer.id, role: 'developer', email: developer.email };
     }
 
-    const db = payload.school_id && this.connections
-      ? await this.connections.getClient(payload.school_id)
-      : this.prisma;
+    if (!payload.school_id || !this.connections) {
+      throw new UnauthorizedException('School identity is missing from the access token');
+    }
+    const db = await this.connections.getClient(payload.school_id);
     const user = await db.users.findUnique({ where: { id: payload.sub } });
     if (!user || user.deleted_at || user.status !== 'active' || user.is_suspended) {
       throw new UnauthorizedException('Account is unavailable');
