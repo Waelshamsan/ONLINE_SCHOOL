@@ -30,6 +30,8 @@ describe('RolesGuard', () => {
     guard = new RolesGuard(
       reflector as unknown as Reflector,
       prisma as unknown as PrismaService,
+      undefined,
+      central as unknown as CentralPrismaService,
     );
   });
 
@@ -94,4 +96,21 @@ describe('RolesGuard', () => {
     ]);
     await expect(guard.canActivate(context({ id: 'u1' }))).resolves.toBe(false);
   });
+  it('authorizes developer role from the central developers table', async () => {
+    reflector.getAllAndOverride.mockImplementation((key) =>
+      key === REQUIRED_ROLES ? ['developer'] : [],
+    );
+    central.developers.findUnique.mockResolvedValue({ id: 'd1', status: 'active' });
+    await expect(guard.canActivate(context({ id: 'd1', role: 'developer' }))).resolves.toBe(true);
+    expect(prisma.user_roles.findMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects an inactive central developer', async () => {
+    reflector.getAllAndOverride.mockImplementation((key) =>
+      key === REQUIRED_ROLES ? ['developer'] : [],
+    );
+    central.developers.findUnique.mockResolvedValue({ id: 'd1', status: 'disabled' });
+    await expect(guard.canActivate(context({ id: 'd1', role: 'developer' }))).resolves.toBe(false);
+  });
 });
+
