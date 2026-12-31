@@ -5,7 +5,7 @@ import { PrismaClient } from '../generated/prisma/client';
 import { Client } from 'pg';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import * as argon2 from 'argon2';
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { CentralPrismaService } from '../central/central-prisma.service';
 import { ConnectionManager } from './connection-manager.service';
 
@@ -34,6 +34,27 @@ export class TenantProvisioningService {
     const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(ivText, 'base64url'));
     decipher.setAuthTag(Buffer.from(tagText, 'base64url'));
     return Buffer.concat([decipher.update(Buffer.from(dataText, 'base64url')), decipher.final()]).toString('utf8');
+  }
+
+  private runPrismaCommand(args: string[], tenantUrl: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+      execFile(
+        'npx',
+        args,
+        {
+          env: { ...process.env, DATABASE_URL: tenantUrl },
+          maxBuffer: 10 * 1024 * 1024,
+          shell: process.platform === 'win32',
+        },
+        (error, stdout, stderr) => {
+          if (error) {
+            reject(new Error(stderr || stdout || error.message));
+            return;
+          }
+          resolve();
+        },
+      );
+    });
   }
 
   private async runTopAdmin(db: PrismaClient, schoolId: string, admin: TopAdminInput): Promise<void> {
@@ -112,17 +133,11 @@ export class TenantProvisioningService {
       }
 
       const tenantUrl = `postgresql://${encodeURIComponent(school.db_user)}:${encodeURIComponent(plainPassword)}@${school.db_host ?? 'localhost'}:${school.db_port ?? 5432}/${encodeURIComponent(school.db_name)}?schema=public`;
-      const pushed = spawnSync('npx', ['prisma7', 'db', 'push', '--schema=prisma/schema.prisma', '--skip-generate'], {
-        encoding: 'utf8',
-        env: { ...process.env, DATABASE_URL: tenantUrl },
-      });
-      if (pushed.error || pushed.status !== 0) throw new Error(pushed.error?.message ?? pushed.stderr ?? pushed.stdout ?? 'Prisma db push failed');
-
-      const seeded = spawnSync('npx', ['ts-node', 'prisma/seed.ts'], {
-        encoding: 'utf8',
-        env: { ...process.env, DATABASE_URL: tenantUrl },
-      });
-      if (seeded.error || seeded.status !== 0) throw new Error(seeded.error?.message ?? seeded.stderr ?? seeded.stdout ?? 'Tenant seed failed');
+      await this.runPrismaCommand(
+        ['prisma7', 'db', 'push', '--schema=prisma/schema.prisma', '--skip-generate'],
+        tenantUrl,
+      );
+      await this.runPrismaCommand(['ts-node', 'prisma/seed.ts'], tenantUrl);
 
       const tenant = new PrismaClient({ adapter: new PrismaPg({ connectionString: tenantUrl }) });
       try {
