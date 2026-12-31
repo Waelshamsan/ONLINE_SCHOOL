@@ -38,9 +38,8 @@ export class RolesGuard implements CanActivate {
         (!requiredRoles.length || requiredRoles.includes('developer')) && requiredPermissions.length === 0);
     }
 
-    const db = user.school_id && this.connections
-      ? await this.connections.getClient(user.school_id)
-      : this.prisma;
+    if (!user.school_id || !this.connections) return false;
+    const db = await this.connections.getClient(user.school_id);
     const memberships = await db.user_roles.findMany({
       where: { user_id: user.id },
       include: { roles: { include: { role_permissions: { include: { permissions: true } } } } },
