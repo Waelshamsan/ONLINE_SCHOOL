@@ -175,7 +175,7 @@ export class AuthService {
     } catch {
       throw new UnauthorizedException('Invalid refresh token');
     }
-    if (!payload.sub || !payload.jti) throw new UnauthorizedException('Invalid refresh token');
+    if (!payload.sub || !payload.school_id || !payload.jti) throw new UnauthorizedException('Invalid refresh token');
     const db = await this.tenantDb(payload.school_id);
     await db.sessions.updateMany({
       where: { user_id: payload.sub, refresh_token_hash: this.hashToken(token), revoked_at: null },
