@@ -17,6 +17,9 @@ describe('RolesGuard', () => {
   const controller = class {};
 
   function context(user?: { id: string; role?: string; school_id?: string }) {
+    const requestUser = user && user.role !== 'developer'
+      ? { ...user, school_id: user.school_id ?? 'school-1' }
+      : user;
     return {
       getHandler: () => handler,
       getClass: () => controller,
@@ -32,7 +35,7 @@ describe('RolesGuard', () => {
     guard = new RolesGuard(
       reflector as unknown as Reflector,
       prisma as unknown as PrismaService,
-      undefined,
+      connections as never,
       central as unknown as CentralPrismaService,
     );
   });
