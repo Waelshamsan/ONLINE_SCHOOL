@@ -11,6 +11,8 @@ jest.mock('../generated/prisma/client', () => ({ PrismaClient: jest.fn() }));
 
 import { PrismaClient } from '../generated/prisma/client';
 
+import { PrismaClient } from '../generated/prisma/client';
+
 import { execFile } from 'node:child_process';
 import { createCipheriv, randomBytes } from 'node:crypto';
 import { Client } from 'pg';
@@ -92,4 +94,103 @@ describe('TenantProvisioningService', () => {
     await expect(service.provision('school-1')).rejects.toThrow('seed failure');
     expect(query).not.toHaveBeenCalledWith('DROP DATABASE IF EXISTS "school_one" WITH (FORCE)');
   });
+
+  it('rejects incomplete tenant database credentials before connecting', async () => {
+    central.schools.findUniqueOrThrow.mockResolvedValue({
+      id: 'school-1', db_name: 'school_one', db_user: null, db_password_encrypted: null,
+    });
+    await expect(service.provision('school-1')).rejects.toThrow('Tenant database credentials are incomplete');
+    expect(Client).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed encrypted credentials', async () => {
+    central.schools.findUniqueOrThrow.mockResolvedValue({
+      id: 'school-1', db_name: 'school_one', db_user: 'tenant_user', db_password_encrypted: 'bad',
+    });
+    await expect(service.provision('school-1')).rejects.toThrow('Invalid encrypted tenant password');
+    expect(Client).not.toHaveBeenCalled();
+  });
+
+  it('records rollback failure and preserves the original provisioning error', async () => {
+    query.mockImplementation(async (sql: string) => {
+      if (sql.startsWith('DROP DATABASE')) throw new Error('drop failed');
+      return { rowCount: 0, rows: [] };
+    });
+    (execFile as unknown as jest.Mock).mockImplementation((_command: unknown, _args: unknown, _options: unknown, callback: (error: Error, stdout: string, stderr: string) => void) => callback(new Error('push failed'), '', 'push failed'));
+    await expect(service.provision('school-1', { email: 'admin@example.com', fullName: 'Admin', password: 'pw' }))
+      .rejects.toThrow('push failed');
+    expect(central.audit_logs_central.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        details_json: expect.objectContaining({ databaseCreatedByAttempt: true, rollbackSucceeded: false }),
+      }),
+    }));
+  });
+
+  it('creates a tenant database and upserts its top administrator', async () => {
+    const tenantDb = {
+      $connect: jest.fn().mockResolvedValue(undefined),
+      $disconnect: jest.fn().mockResolvedValue(undefined),
+      users: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        upsert: jest.fn().mockResolvedValue({ id: 'admin-1', email: 'admin@example.com', full_name: 'Admin' }),
+      },
+      roles: { findUnique: jest.fn().mockResolvedValue({ id: 'role-admin' }) },
+      user_roles: { upsert: jest.fn().mockResolvedValue({}) },
+    };
+    (PrismaClient as unknown as jest.Mock).mockImplementation(() => tenantDb);
+    (execFile as unknown as jest.Mock).mockImplementation((_command: unknown, _args: unknown, _options: unknown, callback: (error: Error | null, stdout: string, stderr: string) => void) => callback(null, '', ''));
+    await expect(service.provision('school-1', {
+      email: 'ADMIN@example.com', fullName: 'Admin', password: 'admin-password',
+    })).resolves.toEqual({ success: true, schoolId: 'school-1' });
+    expect(query).toHaveBeenCalledWith('CREATE DATABASE "school_one"');
+    expect(tenantDb.users.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { email: 'admin@example.com' },
+      create: expect.objectContaining({ role: 'admin', status: 'active' }),
+    }));
+    expect(tenantDb.user_roles.upsert).toHaveBeenCalled();
+    expect(central.school_admins.create).toHaveBeenCalled();
+    expect(central.schools.update).toHaveBeenCalledWith({ where: { id: 'school-1' }, data: { status: 'active' } });
+    expect(tenantDb.$disconnect).toHaveBeenCalled();
+  });
+
+  it('reuses a pre-existing database and existing top administrator without resetting password', async () => {
+    query.mockResolvedValue({ rowCount: 1, rows: [{ '?column?': 1 }] });
+    const tenantDb = {
+      $connect: jest.fn().mockResolvedValue(undefined),
+      $disconnect: jest.fn().mockResolvedValue(undefined),
+      users: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'admin-1' }),
+        upsert: jest.fn().mockResolvedValue({ id: 'admin-1', email: 'admin@example.com', full_name: 'Admin' }),
+      },
+      roles: { findUnique: jest.fn().mockResolvedValue({ id: 'role-admin' }) },
+      user_roles: { upsert: jest.fn().mockResolvedValue({}) },
+    };
+    (PrismaClient as unknown as jest.Mock).mockImplementation(() => tenantDb);
+    (execFile as unknown as jest.Mock).mockImplementation((_command: unknown, _args: unknown, _options: unknown, callback: (error: Error | null, stdout: string, stderr: string) => void) => callback(null, '', ''));
+    central.school_admins.findFirst.mockResolvedValue({ id: 'central-admin-1', email: 'admin@example.com', full_name: 'Admin' });
+    await expect(service.provision('school-1')).resolves.toEqual({ success: true, schoolId: 'school-1' });
+    expect(query).not.toHaveBeenCalledWith('CREATE DATABASE "school_one"');
+    expect(query).not.toHaveBeenCalledWith('DROP DATABASE IF EXISTS "school_one" WITH (FORCE)');
+    expect(tenantDb.users.upsert.mock.calls[0][0].update).not.toHaveProperty('password_hash');
+    expect(central.school_admins.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'central-admin-1' } }));
+  });
+
+  it('fails safely when the tenant administrator role is missing', async () => {
+    const tenantDb = {
+      $connect: jest.fn().mockResolvedValue(undefined),
+      $disconnect: jest.fn().mockResolvedValue(undefined),
+      users: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'admin-1' }),
+        upsert: jest.fn().mockResolvedValue({ id: 'admin-1', email: 'admin@example.com', full_name: 'Admin' }),
+      },
+      roles: { findUnique: jest.fn().mockResolvedValue(null) },
+      user_roles: { upsert: jest.fn() },
+    };
+    (PrismaClient as unknown as jest.Mock).mockImplementation(() => tenantDb);
+    (execFile as unknown as jest.Mock).mockImplementation((_command: unknown, _args: unknown, _options: unknown, callback: (error: Error | null, stdout: string, stderr: string) => void) => callback(null, '', ''));
+    central.school_admins.findFirst.mockResolvedValue({ id: 'central-admin-1', email: 'admin@example.com', full_name: 'Admin' });
+    await expect(service.provision('school-1')).rejects.toThrow('Admin role is missing after RBAC seed');
+    expect(tenantDb.$disconnect).toHaveBeenCalled();
+  });
+
 });
