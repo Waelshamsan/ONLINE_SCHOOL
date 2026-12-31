@@ -5,15 +5,17 @@ import {
   REQUIRED_ROLES,
 } from './roles.guard';
 import { PrismaService } from '../../prisma/prisma.service';
+import { CentralPrismaService } from '../../central/central-prisma.service';
 
 describe('RolesGuard', () => {
   let reflector: jest.Mocked<Pick<Reflector, 'getAllAndOverride'>>;
   let prisma: { user_roles: { findMany: jest.Mock } };
+  let central: { developers: { findUnique: jest.Mock } };
   let guard: RolesGuard;
   const handler = () => undefined;
   const controller = class {};
 
-  function context(user?: { id: string }) {
+  function context(user?: { id: string; role?: string; school_id?: string }) {
     return {
       getHandler: () => handler,
       getClass: () => controller,
@@ -24,6 +26,7 @@ describe('RolesGuard', () => {
   beforeEach(() => {
     reflector = { getAllAndOverride: jest.fn().mockReturnValue(undefined) };
     prisma = { user_roles: { findMany: jest.fn() } };
+    central = { developers: { findUnique: jest.fn() } };
     guard = new RolesGuard(
       reflector as unknown as Reflector,
       prisma as unknown as PrismaService,
