@@ -101,6 +101,30 @@ describe('DeveloperAuthService', () => {
     await expect(service.refresh('old-refresh')).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
+  it('rejects a refresh JWT with an invalid role or missing claims', async () => {
+    jwt.verifyAsync.mockResolvedValueOnce({ sub: 'd1', role: 'student', jti: 'j1' });
+    await expect(service.refresh('bad-role')).rejects.toBeInstanceOf(UnauthorizedException);
+    jwt.verifyAsync.mockResolvedValueOnce({ sub: 'd1', role: 'developer' });
+    await expect(service.refresh('missing-jti')).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('rejects refresh when the stored session is missing or developer is inactive', async () => {
+    central.developer_sessions.findFirst.mockResolvedValueOnce(null);
+    await expect(service.refresh('no-session')).rejects.toBeInstanceOf(UnauthorizedException);
+    central.developer_sessions.findFirst.mockResolvedValueOnce({
+      id: 'session-2', developers: { id: 'd1', email: 'dev@example.com', status: 'suspended' },
+    });
+    await expect(service.refresh('inactive-developer')).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('rejects a concurrent refresh when the session was already rotated', async () => {
+    central.developer_sessions.findFirst.mockResolvedValue({
+      id: 'session-3', developers: { id: 'd1', email: 'dev@example.com', status: 'active' },
+    });
+    central.developer_sessions.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.refresh('raced-refresh')).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
   it('revokes the matching developer session on logout', async () => {
     central.developer_sessions.updateMany.mockResolvedValue({ count: 1 });
     await expect(service.logout('refresh-token')).resolves.toEqual({ success: true });
