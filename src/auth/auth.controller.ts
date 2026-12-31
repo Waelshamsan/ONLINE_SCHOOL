@@ -71,7 +71,7 @@ export class AuthController {
   @UseGuards(AuthGuard('apple'))
   appleStart() {}
 
-  @Get('oauth/apple/callback')
+  @Post('oauth/apple/callback')
   @UseGuards(AuthGuard('apple'))
   async appleCallback(
     @Req() request: Request & { user: { providerUserId: string; email?: string; fullName?: string } },
