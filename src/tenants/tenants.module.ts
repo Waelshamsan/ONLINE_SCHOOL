@@ -1,6 +1,5 @@
 import { Global, MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
 import { CentralPrismaModule } from '../central/central-prisma.module';
-import { AuthModule } from '../auth/auth.module';
 import { ConnectionManager } from './connection-manager.service';
 import { TenantMiddleware } from './tenant.middleware';
 import { TenantProvisioningService } from './tenant-provisioning.service';
