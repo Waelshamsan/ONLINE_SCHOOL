@@ -92,6 +92,7 @@ export class TenantProvisioningService {
 
   async provision(schoolId: string, admin: TopAdminInput = {}): Promise<{ success: true; schoolId: string }> {
     const school = await this.central.schools.findUniqueOrThrow({ where: { id: schoolId } });
+    await this.connections.invalidate(schoolId);
     if (!school.db_user || !school.db_password_encrypted) throw new Error('Tenant database credentials are incomplete');
     const plainPassword = this.decrypt(school.db_password_encrypted);
     const adminUrl = this.config.getOrThrow<string>('CENTRAL_DATABASE_URL');
