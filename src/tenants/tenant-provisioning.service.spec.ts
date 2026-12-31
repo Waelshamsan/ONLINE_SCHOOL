@@ -6,6 +6,7 @@ jest.mock('pg', () => ({
     end: jest.fn().mockResolvedValue(undefined),
   })),
 }));
+jest.mock('@prisma/adapter-pg', () => ({ PrismaPg: jest.fn() }));
 jest.mock('../generated/prisma/client', () => ({ PrismaClient: jest.fn() }));
 
 import { execFile } from 'node:child_process';
