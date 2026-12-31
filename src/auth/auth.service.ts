@@ -19,7 +19,7 @@ import { ConnectionManager } from '../tenants/connection-manager.service';
 import type { TenantContext } from '../tenants/tenant.types';
 import { MANDATORY_2FA_ROLES, REFRESH_TOKEN_TTL_DAYS } from './constants/auth.constants';
 
-interface SchoolRefreshPayload { sub: string; school_id?: string; jti: string; iat?: number; exp?: number; }
+interface SchoolRefreshPayload { sub: string; school_id: string; jti: string; iat?: number; exp?: number; }
 
 @Injectable()
 export class AuthService {
@@ -144,7 +144,7 @@ export class AuthService {
     } catch {
       throw new UnauthorizedException('Invalid refresh token');
     }
-    if (!payload.sub || !payload.jti) throw new UnauthorizedException('Invalid refresh token');
+    if (!payload.sub || !payload.school_id || !payload.jti) throw new UnauthorizedException('Invalid refresh token');
     const db = await this.tenantDb(payload.school_id);
     const hash = this.hashToken(token);
     const session = await db.sessions.findFirst({
