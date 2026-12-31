@@ -59,7 +59,23 @@ model developers {
   last_login_at      DateTime? @db.Timestamptz(6)
   created_at         DateTime? @default(now()) @db.Timestamptz(6)
   updated_at         DateTime? @db.Timestamptz(6)
+  developer_sessions developer_sessions[]
   @@index([email], map: "idx_developers_email")
+}
+
+model developer_sessions {
+  id                 String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  developer_id       String     @db.Uuid
+  refresh_token_hash String     @db.VarChar(255)
+  expires_at         DateTime   @db.Timestamptz(6)
+  revoked_at         DateTime?  @db.Timestamptz(6)
+  revoked_reason     String?    @db.VarChar(100)
+  ip_address         String?    @db.Inet
+  user_agent         String?
+  created_at         DateTime?  @default(now()) @db.Timestamptz(6)
+  developers         developers @relation(fields: [developer_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  @@index([developer_id], map: "idx_developer_sessions_developer")
+  @@index([revoked_at], map: "idx_developer_sessions_revoked", where: raw("(revoked_at IS NULL)"))
 }
 
 model developer_settings {
@@ -88,11 +104,11 @@ model school_quota_requests {
 }
 
 model audit_logs_central {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  actor_id    String?  @db.Uuid
-  action      String   @db.VarChar(100)
-  entity_type String?  @db.VarChar(50)
-  entity_id   String?  @db.Uuid
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actor_id     String?  @db.Uuid
+  action       String   @db.VarChar(100)
+  entity_type  String?  @db.VarChar(50)
+  entity_id    String?  @db.Uuid
   details_json Json?
-  created_at  DateTime? @default(now()) @db.Timestamptz(6)
+  created_at   DateTime? @default(now()) @db.Timestamptz(6)
 }
