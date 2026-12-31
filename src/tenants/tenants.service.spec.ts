@@ -4,10 +4,10 @@ import { TenantProvisioningService } from './tenant-provisioning.service';
 import { TenantsService } from './tenants.service';
 
 describe('TenantsService', () => {
-  let central: any;
-  let provisioning: any;
-  let config: any;
-  let connections: any;
+  let central: { schools: { create: jest.Mock; findUnique: jest.Mock; findMany: jest.Mock; update: jest.Mock } };
+  let provisioning: { provision: jest.Mock };
+  let config: { getOrThrow: jest.Mock };
+  let connections: { invalidate: jest.Mock };
   let service: TenantsService;
 
   beforeEach(() => {
