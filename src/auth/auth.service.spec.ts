@@ -32,7 +32,7 @@ describe('AuthService', () => {
     };
     oauth_links: { findFirst: jest.Mock };
   };
-  let jwt: { signAsync: jest.Mock };
+  let jwt: { signAsync: jest.Mock; decode: jest.Mock; verifyAsync: jest.Mock };
   let config: { getOrThrow: jest.Mock };
   let passwordHash: string;
   const encryptionKey = Buffer.alloc(32, 7);
@@ -81,12 +81,19 @@ describe('AuthService', () => {
       },
       oauth_links: { findFirst: jest.fn() },
     };
-    jwt = { signAsync: jest.fn().mockResolvedValue('access.jwt') };
+    jwt = {
+      signAsync: jest.fn((_payload: unknown, options: { expiresIn?: string }) =>
+        Promise.resolve(options.expiresIn === '15m' ? 'access.jwt' : 'refresh.jwt'),
+      ),
+      decode: jest.fn().mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 7 * 86400 }),
+      verifyAsync: jest.fn().mockResolvedValue({ sub: 'u1', jti: 'test-jti' }),
+    };
     config = {
       getOrThrow: jest.fn(
         (key: string) =>
           ({
             JWT_SECRET: 'test-jwt-secret',
+            JWT_REFRESH_SECRET: 'test-refresh-secret',
             TOTP_ENCRYPTION_KEY: encryptionKey.toString('base64'),
           })[key],
       ),
@@ -186,7 +193,7 @@ describe('AuthService', () => {
       { ip: '127.0.0.1', userAgent: 'jest' },
     );
     expect(result.accessToken).toBe('access.jwt');
-    expect(result.refreshToken).toHaveLength(64);
+    expect(result.refreshToken).toBe('refresh.jwt');
     expect(prisma.users.update).toHaveBeenCalled();
     const data = prisma.sessions.create.mock.calls[0][0].data;
     expect(data.refresh_token_hash).toBe(hash(result.refreshToken));
