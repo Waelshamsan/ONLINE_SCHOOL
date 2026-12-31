@@ -1,4 +1,4 @@
-jest.mock('node:child_process', () => ({ spawnSync: jest.fn() }));
+jest.mock('node:child_process', () => ({ execFile: jest.fn() }));
 jest.mock('pg', () => ({
   Client: jest.fn().mockImplementation(() => ({
     connect: jest.fn().mockResolvedValue(undefined),
@@ -8,7 +8,7 @@ jest.mock('pg', () => ({
 }));
 jest.mock('../generated/prisma/client', () => ({ PrismaClient: jest.fn() }));
 
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { createCipheriv, randomBytes } from 'node:crypto';
 import { Client } from 'pg';
 import { ConfigService } from '@nestjs/config';
@@ -38,7 +38,7 @@ describe('TenantProvisioningService', () => {
       query,
       end: jest.fn().mockResolvedValue(undefined),
     }));
-    (spawnSync as unknown as jest.Mock).mockReset();
+    (execFile as unknown as jest.Mock).mockReset();
     central = {
       schools: {
         findUniqueOrThrow: jest.fn().mockResolvedValue({
@@ -65,7 +65,7 @@ describe('TenantProvisioningService', () => {
   });
 
   it('rolls back only the database created by the failed attempt', async () => {
-    (spawnSync as unknown as jest.Mock).mockReturnValue({ status: 1, stderr: 'forced db push failure', stdout: '' });
+    (execFile as unknown as jest.Mock).mockImplementation((_command: unknown, _args: unknown, _options: unknown, callback: (error: Error, stdout: string, stderr: string) => void) => callback(new Error('forced db push failure'), '', 'forced db push failure'));
     await expect(service.provision('school-1', {
       email: 'admin@example.com', fullName: 'Admin', password: 'admin-password',
     })).rejects.toThrow('forced db push failure');
@@ -81,7 +81,7 @@ describe('TenantProvisioningService', () => {
 
   it('preserves a database that existed before the failed attempt', async () => {
     query.mockResolvedValueOnce({ rowCount: 1, rows: [{ '?column?': 1 }] });
-    (spawnSync as unknown as jest.Mock).mockReturnValue({ status: 1, stderr: 'seed failure', stdout: '' });
+    (execFile as unknown as jest.Mock).mockImplementation((_command: unknown, _args: unknown, _options: unknown, callback: (error: Error, stdout: string, stderr: string) => void) => callback(new Error('seed failure'), '', 'seed failure'));
     await expect(service.provision('school-1')).rejects.toThrow('seed failure');
     expect(query).not.toHaveBeenCalledWith('DROP DATABASE IF EXISTS "school_one" WITH (FORCE)');
   });
