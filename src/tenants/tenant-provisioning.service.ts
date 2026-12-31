@@ -123,6 +123,7 @@ export class TenantProvisioningService {
     const adminClient = new Client({ connectionString: parsed.toString() });
     let connected = false;
     let createdByAttempt = false;
+    let rollbackSucceeded: boolean | null = null;
     let stage = 'connect-admin';
 
     try {
@@ -164,7 +165,9 @@ export class TenantProvisioningService {
       if (createdByAttempt && connected) {
         try {
           await adminClient.query(`DROP DATABASE IF EXISTS "${school.db_name.replace(/"/g, '""')}" WITH (FORCE)`);
+          rollbackSucceeded = true;
         } catch (rollbackError) {
+          rollbackSucceeded = false;
           this.logger.error('Tenant database rollback failed', rollbackError);
         }
       }
@@ -174,7 +177,7 @@ export class TenantProvisioningService {
           action: 'tenant.provision_failed',
           entity_type: 'school',
           entity_id: schoolId,
-          details_json: { stage, errorType: error instanceof Error ? error.name : 'UnknownError', databaseDropped: createdByAttempt },
+          details_json: { stage, errorType: error instanceof Error ? error.name : 'UnknownError', databaseCreatedByAttempt: createdByAttempt, rollbackSucceeded },
         },
       });
       throw error;
