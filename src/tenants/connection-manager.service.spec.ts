@@ -12,8 +12,8 @@ import { CentralPrismaService } from '../central/central-prisma.service';
 import { ConnectionManager } from './connection-manager.service';
 
 describe('ConnectionManager', () => {
-  let central: any;
-  let config: any;
+  let central: { schools: { findUnique: jest.Mock } };
+  let config: { getOrThrow: jest.Mock };
   let manager: ConnectionManager;
   const key = Buffer.alloc(32, 4);
   const encrypt = (value: string) => {
