@@ -43,6 +43,7 @@ export class TenantProvisioningService {
         args,
         {
           env: { ...process.env, DATABASE_URL: tenantUrl },
+          encoding: 'utf8',
           maxBuffer: 10 * 1024 * 1024,
           shell: process.platform === 'win32',
         },
