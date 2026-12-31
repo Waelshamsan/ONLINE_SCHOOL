@@ -9,6 +9,7 @@ jest.mock('../generated/prisma/client', () => ({
 import { createCipheriv, randomBytes } from 'node:crypto';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../generated/prisma/client';
 import { CentralPrismaService } from '../central/central-prisma.service';
 import { ConnectionManager } from './connection-manager.service';
@@ -45,9 +46,10 @@ describe('ConnectionManager', () => {
 
   it('builds a URL with encoded credentials and decrypts the password', async () => {
     await manager.getClient('school-1');
-    const options = (PrismaClient as unknown as jest.Mock).mock.calls[0][0] as { adapter: { options: { connectionString: string } } };
-    expect(JSON.stringify(options)).toContain('tenant_user');
-    expect(JSON.stringify(options)).not.toContain('tenant-password');
+    const adapterOptions = (PrismaPg as unknown as jest.Mock).mock.calls[0][0] as { connectionString: string };
+    expect(adapterOptions.connectionString).toContain('tenant_user');
+    expect(adapterOptions.connectionString).not.toContain('tenant-password');
+    expect(adapterOptions.connectionString).toContain('school_school-1');
   });
 
   it('supports hexadecimal encryption keys', async () => {
