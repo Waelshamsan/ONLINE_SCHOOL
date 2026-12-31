@@ -17,9 +17,13 @@ import { ConnectionManager } from './connection-manager.service';
 import { TenantProvisioningService } from './tenant-provisioning.service';
 
 describe('TenantProvisioningService', () => {
-  let central: any;
-  let connections: any;
-  let config: any;
+  let central: {
+    schools: { findUniqueOrThrow: jest.Mock; update: jest.Mock };
+    school_admins: { findFirst: jest.Mock };
+    audit_logs_central: { create: jest.Mock };
+  };
+  let connections: { invalidate: jest.Mock };
+  let config: { getOrThrow: jest.Mock };
   let service: TenantProvisioningService;
   let query: jest.Mock;
 
