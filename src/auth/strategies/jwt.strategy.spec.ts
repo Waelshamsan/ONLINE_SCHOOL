@@ -1,7 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { UnauthorizedException } from '@nestjs/common';
 import { JwtStrategy } from './jwt.strategy';
-import { PrismaService } from '../../prisma/prisma.service';
 import { CentralPrismaService } from '../../central/central-prisma.service';
 
 describe('JwtStrategy', () => {
@@ -17,7 +16,6 @@ describe('JwtStrategy', () => {
     connections.getClient.mockClear();
     strategy = new JwtStrategy(
       config as unknown as ConfigService,
-      prisma as unknown as PrismaService,
       connections as never,
       central as unknown as CentralPrismaService,
     );
@@ -29,7 +27,7 @@ describe('JwtStrategy', () => {
       deleted_at: null, status: 'active', is_suspended: false,
     });
     await expect(strategy.validate({ sub: 'u1', role: 'stale', email: 'stale', school_id: 'school-1' }))
-      .resolves.toEqual({ id: 'u1', role: 'teacher', email: 'a@b.com' });
+      .resolves.toEqual({ id: 'u1', role: 'teacher', email: 'a@b.com', school_id: 'school-1' });
   });
 
   it('rejects school tokens without school_id', async () => {
