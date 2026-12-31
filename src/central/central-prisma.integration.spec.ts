@@ -4,7 +4,7 @@ import { CentralPrismaService } from './central-prisma.service';
 const integration = process.env.RUN_TENANT_INTEGRATION === 'true' ? describe : describe.skip;
 
 integration('Central database integration', () => {
-  let central: CentralPrismaService;
+  let central: CentralPrismaService | undefined;
 
   beforeAll(async () => {
     const config = {
@@ -24,8 +24,9 @@ integration('Central database integration', () => {
   });
 
   it('can read the central developer_sessions table', async () => {
+    if (!central) throw new Error('Central Prisma service was not initialized');
     const rows = await central.$queryRaw<Array<{ count: bigint }>>`SELECT COUNT(*)::bigint AS count FROM developer_sessions`;
     expect(rows).toHaveLength(1);
-    expect(rows[0].count).toBeGreaterThanOrEqual(0n);
+    expect(rows[0]?.count).toBeGreaterThanOrEqual(0n);
   });
 });
