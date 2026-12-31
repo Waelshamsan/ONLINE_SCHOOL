@@ -11,6 +11,7 @@ describe('RolesGuard', () => {
   let reflector: jest.Mocked<Pick<Reflector, 'getAllAndOverride'>>;
   let prisma: { user_roles: { findMany: jest.Mock } };
   let central: { developers: { findUnique: jest.Mock } };
+  let connections: { getClient: jest.Mock };
   let guard: RolesGuard;
   const handler = () => undefined;
   const controller = class {};
@@ -19,7 +20,7 @@ describe('RolesGuard', () => {
     return {
       getHandler: () => handler,
       getClass: () => controller,
-      switchToHttp: () => ({ getRequest: () => ({ user }) }),
+      switchToHttp: () => ({ getRequest: () => ({ user: requestUser }) }),
     } as never;
   }
 
@@ -27,6 +28,7 @@ describe('RolesGuard', () => {
     reflector = { getAllAndOverride: jest.fn().mockReturnValue(undefined) };
     prisma = { user_roles: { findMany: jest.fn() } };
     central = { developers: { findUnique: jest.fn() } };
+    connections = { getClient: jest.fn().mockResolvedValue(prisma) };
     guard = new RolesGuard(
       reflector as unknown as Reflector,
       prisma as unknown as PrismaService,
