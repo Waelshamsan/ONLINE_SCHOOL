@@ -27,16 +27,17 @@ export class ConnectionManager implements OnModuleDestroy {
   }
 
   async getClient(schoolId: string): Promise<PrismaClient> {
+    const school = await this.central.schools.findUnique({ where: { id: schoolId } });
+    if (!school || school.status !== 'active' || !school.db_user || !school.db_password_encrypted) {
+      await this.invalidate(schoolId);
+      throw new ServiceUnavailableException('Tenant database is unavailable');
+    }
+
     const cached = this.clients.get(schoolId);
     if (cached) {
       this.clients.delete(schoolId);
       this.clients.set(schoolId, cached);
       return cached;
-    }
-
-    const school = await this.central.schools.findUnique({ where: { id: schoolId } });
-    if (!school || school.status !== 'active' || !school.db_user || !school.db_password_encrypted) {
-      throw new ServiceUnavailableException('Tenant database is unavailable');
     }
     const password = this.decrypt(school.db_password_encrypted);
     const connectionString = `postgresql://${encodeURIComponent(school.db_user)}:${encodeURIComponent(password)}@${school.db_host ?? 'localhost'}:${school.db_port ?? 5432}/${encodeURIComponent(school.db_name)}?schema=public`;
