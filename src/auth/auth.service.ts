@@ -221,23 +221,37 @@ export class AuthService {
     };
   }
 
-  async oauthLogin(provider: 'google' | 'apple', providerUserId: string, profile: { email?: string; fullName?: string }) {
-    const link = await this.prisma.oauth_links.findFirst({
+  async oauthLogin(
+    provider: 'google' | 'apple',
+    providerUserId: string,
+    profile: { email?: string; fullName?: string },
+    tenant?: TenantContext,
+  ) {
+    const db = await this.tenantDb(tenant?.school_id);
+    const link = await db.oauth_links.findFirst({
       where: { provider, provider_user_id: providerUserId },
       include: { users: true },
     });
     if (link) {
       const user = link.users;
-      if (user.deleted_at || user.status !== 'active' || user.is_suspended) throw new UnauthorizedException('Account is unavailable');
+      if (user.deleted_at || user.status !== 'active' || user.is_suspended) {
+        throw new UnauthorizedException('Account is unavailable');
+      }
       if ((MANDATORY_2FA_ROLES as readonly string[]).includes(user.role) && !user.two_factor_enabled) {
         throw new ForbiddenException('TWO_FACTOR_ENROLLMENT_REQUIRED');
       }
-      return this.issueTokens({ id: user.id, role: user.role, email: user.email }, { schoolId: tenant?.school_id }, db);
+      return this.issueTokens(
+        { id: user.id, role: user.role, email: user.email },
+        { schoolId: tenant?.school_id },
+        db,
+      );
     }
     if (!profile.email) throw new BadRequestException('Provider did not supply an email');
     const email = profile.email.toLowerCase();
     const existing = await db.users.findUnique({ where: { email } });
-    if (existing) throw new ConflictException('Email already belongs to another account; account linking requires authenticated flow');
+    if (existing) {
+      throw new ConflictException('Email already belongs to another account; account linking requires authenticated flow');
+    }
     const user = await db.users.create({
       data: {
         email,
@@ -248,6 +262,10 @@ export class AuthService {
         oauth_links: { create: { provider, provider_user_id: providerUserId } },
       },
     });
-    return this.issueTokens({ id: user.id, role: user.role, email: user.email }, { schoolId: tenant?.school_id }, db);
+    return this.issueTokens(
+      { id: user.id, role: user.role, email: user.email },
+      { schoolId: tenant?.school_id },
+      db,
+    );
   }
 }
