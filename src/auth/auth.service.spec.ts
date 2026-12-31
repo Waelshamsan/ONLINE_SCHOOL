@@ -105,6 +105,32 @@ describe('AuthService', () => {
     );
   });
 
+  it('embeds school_id and jti in the signed refresh JWT', async () => {
+    prisma.users.findUnique.mockResolvedValue(localUser());
+    const connections = { getClient: jest.fn().mockResolvedValue(prisma) };
+    const tenantAuth = new AuthService(
+      prisma as unknown as PrismaService,
+      jwt as unknown as JwtService,
+      config as unknown as ConfigService,
+      connections as never,
+    );
+    await tenantAuth.login(
+      { email: 'a@b.com', password: 'password123' },
+      { tenant: { school_id: 'school-1', db_name: 'school_one' } },
+    );
+    expect(jwt.signAsync).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ sub: 'u1', school_id: 'school-1' }),
+      expect.objectContaining({ secret: 'test-jwt-secret', expiresIn: '15m' }),
+    );
+    expect(jwt.signAsync).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ sub: 'u1', school_id: 'school-1', jti: expect.any(String) }),
+      expect.objectContaining({ secret: 'test-refresh-secret', expiresIn: '7d' }),
+    );
+    expect(connections.getClient).toHaveBeenCalledWith('school-1');
+  });
+
   it('rejects an unknown user', async () => {
     prisma.users.findUnique.mockResolvedValue(null);
     await expect(
