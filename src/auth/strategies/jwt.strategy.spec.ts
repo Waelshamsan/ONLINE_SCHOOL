@@ -7,16 +7,18 @@ import { CentralPrismaService } from '../../central/central-prisma.service';
 describe('JwtStrategy', () => {
   const prisma = { users: { findUnique: jest.fn() } };
   const central = { developers: { findUnique: jest.fn() } };
+  const connections = { getClient: jest.fn().mockResolvedValue(prisma) };
   const config = { getOrThrow: jest.fn().mockReturnValue('secret') };
   let strategy: JwtStrategy;
 
   beforeEach(() => {
     prisma.users.findUnique.mockReset();
     central.developers.findUnique.mockReset();
+    connections.getClient.mockClear();
     strategy = new JwtStrategy(
       config as unknown as ConfigService,
       prisma as unknown as PrismaService,
-      undefined,
+      connections as never,
       central as unknown as CentralPrismaService,
     );
   });
@@ -26,8 +28,13 @@ describe('JwtStrategy', () => {
       id: 'u1', role: 'teacher', email: 'a@b.com',
       deleted_at: null, status: 'active', is_suspended: false,
     });
-    await expect(strategy.validate({ sub: 'u1', role: 'stale', email: 'stale' }))
+    await expect(strategy.validate({ sub: 'u1', role: 'stale', email: 'stale', school_id: 'school-1' }))
       .resolves.toEqual({ id: 'u1', role: 'teacher', email: 'a@b.com' });
+  });
+
+  it('rejects school tokens without school_id', async () => {
+    await expect(strategy.validate({ sub: 'u1', role: 'teacher', email: 'a@b.com' }))
+      .rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it('loads a developer identity from the central database', async () => {
@@ -52,7 +59,7 @@ describe('JwtStrategy', () => {
     { id: 'u1', deleted_at: null, status: 'active', is_suspended: true },
   ])('rejects unavailable school accounts', async (user) => {
     prisma.users.findUnique.mockResolvedValue(user);
-    await expect(strategy.validate({ sub: 'u1', role: 'teacher', email: 'a@b.com' }))
+    await expect(strategy.validate({ sub: 'u1', role: 'teacher', email: 'a@b.com', school_id: 'school-1' }))
       .rejects.toBeInstanceOf(UnauthorizedException);
   });
 });
