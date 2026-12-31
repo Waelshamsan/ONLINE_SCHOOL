@@ -63,7 +63,7 @@ export class AuthController {
     @Req() request: Request & { user: { providerUserId: string; email?: string; fullName?: string } },
     @Res() response: Response,
   ) {
-    const tokens = await this.auth.oauthLogin('google', request.user.providerUserId, request.user);
+    const tokens = await this.auth.oauthLogin('google', request.user.providerUserId, request.user, request.tenant);
     response.json(tokens);
   }
 
@@ -77,7 +77,7 @@ export class AuthController {
     @Req() request: Request & { user: { providerUserId: string; email?: string; fullName?: string } },
     @Res() response: Response,
   ) {
-    const tokens = await this.auth.oauthLogin('apple', request.user.providerUserId, request.user);
+    const tokens = await this.auth.oauthLogin('apple', request.user.providerUserId, request.user, request.tenant);
     response.json(tokens);
   }
 }
