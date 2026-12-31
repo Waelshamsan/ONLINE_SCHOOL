@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { createCipheriv, randomBytes } from 'node:crypto';
 import { CentralPrismaService } from '../central/central-prisma.service';
 import { TenantProvisioningService } from './tenant-provisioning.service';
+import { ConnectionManager } from './connection-manager.service';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
 import { ProvisionTenantDto } from './dto/provision-tenant.dto';
@@ -13,6 +14,7 @@ export class TenantsService {
     private readonly central: CentralPrismaService,
     private readonly provisioning: TenantProvisioningService,
     private readonly config: ConfigService,
+    private readonly connections: ConnectionManager,
   ) {}
 
   private encryptPassword(value: string): string {
@@ -61,12 +63,14 @@ export class TenantsService {
   async update(id: string, input: UpdateTenantDto) {
     await this.findOne(id);
     const school = await this.central.schools.update({ where: { id }, data: input });
+    await this.connections.invalidate(id);
     return this.sanitize(school);
   }
 
   async remove(id: string) {
     await this.findOne(id);
     const school = await this.central.schools.update({ where: { id }, data: { status: 'deleted' } });
+    await this.connections.invalidate(id);
     return this.sanitize(school);
   }
 
