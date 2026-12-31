@@ -59,7 +59,7 @@ export class ConnectionManager implements OnModuleDestroy {
     return client;
   }
 
-  async onModuleDestroy(): Promise<void> {
+  async invalidate(schoolId: string): Promise<void> {\n    const client = this.clients.get(schoolId);\n    if (!client) return;\n    this.clients.delete(schoolId);\n    await client.$disconnect();\n  }\n\n  async onModuleDestroy(): Promise<void> {
     await Promise.all([...this.clients.values()].map((client) => client.$disconnect()));
     this.clients.clear();
   }
