@@ -9,6 +9,8 @@ jest.mock('pg', () => ({
 jest.mock('@prisma/adapter-pg', () => ({ PrismaPg: jest.fn() }));
 jest.mock('../generated/prisma/client', () => ({ PrismaClient: jest.fn() }));
 
+import { PrismaClient } from '../generated/prisma/client';
+
 import { execFile } from 'node:child_process';
 import { createCipheriv, randomBytes } from 'node:crypto';
 import { Client } from 'pg';
@@ -20,7 +22,7 @@ import { TenantProvisioningService } from './tenant-provisioning.service';
 describe('TenantProvisioningService', () => {
   let central: {
     schools: { findUniqueOrThrow: jest.Mock; update: jest.Mock };
-    school_admins: { findFirst: jest.Mock };
+    school_admins: { findFirst: jest.Mock; create: jest.Mock; update: jest.Mock };
     audit_logs_central: { create: jest.Mock };
   };
   let connections: { invalidate: jest.Mock };
@@ -53,7 +55,7 @@ describe('TenantProvisioningService', () => {
         }),
         update: jest.fn().mockResolvedValue({}),
       },
-      school_admins: { findFirst: jest.fn().mockResolvedValue(null) },
+      school_admins: { findFirst: jest.fn().mockResolvedValue(null), create: jest.fn().mockResolvedValue({}), update: jest.fn().mockResolvedValue({}) },
       audit_logs_central: { create: jest.fn().mockResolvedValue({}) },
     };
     connections = { invalidate: jest.fn().mockResolvedValue(undefined) };
