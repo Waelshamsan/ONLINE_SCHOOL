@@ -8,7 +8,7 @@ import { CentralPrismaService } from '../central/central-prisma.service';
 import { DeveloperLoginDto } from './dto/developer-login.dto';
 import { REFRESH_TOKEN_TTL_DAYS } from './constants/auth.constants';
 
-interface DeveloperRefreshPayload { sub: string; jti: string; iat?: number; exp?: number; }
+interface DeveloperRefreshPayload { sub: string; role: 'developer'; jti: string; iat?: number; exp?: number; }
 
 @Injectable()
 export class DeveloperAuthService {
@@ -99,7 +99,7 @@ export class DeveloperAuthService {
     } catch {
       throw new UnauthorizedException('Invalid refresh token');
     }
-    if (!payload.sub || !payload.jti) throw new UnauthorizedException('Invalid refresh token');
+    if (!payload.sub || payload.role !== 'developer' || !payload.jti) throw new UnauthorizedException('Invalid refresh token');
     const hash = this.hash(token);
     const session = await this.central.developer_sessions.findFirst({
       where: { developer_id: payload.sub, refresh_token_hash: hash, revoked_at: null, expires_at: { gt: new Date() } },
