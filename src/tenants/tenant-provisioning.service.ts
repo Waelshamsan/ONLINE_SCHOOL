@@ -123,23 +123,29 @@ export class TenantProvisioningService {
     const adminClient = new Client({ connectionString: parsed.toString() });
     let connected = false;
     let createdByAttempt = false;
+    let stage = 'connect-admin';
 
     try {
       await adminClient.connect();
       connected = true;
+      stage = 'check-database';
       const exists = await adminClient.query('SELECT 1 FROM pg_database WHERE datname = $1', [school.db_name]);
       if (exists.rowCount === 0) {
+        stage = 'create-database';
         await adminClient.query(`CREATE DATABASE "${school.db_name.replace(/"/g, '""')}"`);
         createdByAttempt = true;
       }
 
       const tenantUrl = `postgresql://${encodeURIComponent(school.db_user)}:${encodeURIComponent(plainPassword)}@${school.db_host ?? 'localhost'}:${school.db_port ?? 5432}/${encodeURIComponent(school.db_name)}?schema=public`;
+      stage = 'schema-push';
       await this.runPrismaCommand(
         ['prisma7', 'db', 'push', '--schema=prisma/schema.prisma', '--skip-generate'],
         tenantUrl,
       );
+      stage = 'rbac-seed';
       await this.runPrismaCommand(['ts-node', 'prisma/seed.ts'], tenantUrl);
 
+      stage = 'top-admin';
       const tenant = new PrismaClient({ adapter: new PrismaPg({ connectionString: tenantUrl }) });
       try {
         await tenant.$connect();
@@ -148,6 +154,7 @@ export class TenantProvisioningService {
         await tenant.$disconnect();
       }
 
+      stage = 'activate-school';
       await this.central.schools.update({ where: { id: schoolId }, data: { status: 'active' } });
       await this.central.audit_logs_central.create({
         data: { action: 'tenant.provisioned', entity_type: 'school', entity_id: schoolId },
@@ -167,7 +174,7 @@ export class TenantProvisioningService {
           action: 'tenant.provision_failed',
           entity_type: 'school',
           entity_id: schoolId,
-          details_json: { message: error instanceof Error ? error.message : 'Unknown error', databaseDropped: createdByAttempt },
+          details_json: { stage, errorType: error instanceof Error ? error.name : 'UnknownError', databaseDropped: createdByAttempt },
         },
       });
       throw error;
