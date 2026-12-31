@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 
 export class UpdateTenantDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @Min(2) @MaxLength(100) name_ar?: string;
