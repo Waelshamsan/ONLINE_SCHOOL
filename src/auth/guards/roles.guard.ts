@@ -1,54 +1,56 @@
-import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable, Optional } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PrismaService } from '../../prisma/prisma.service';
+import { CentralPrismaService } from '../../central/central-prisma.service';
+import { ConnectionManager } from '../../tenants/connection-manager.service';
 
 export const REQUIRED_ROLES = 'required_roles';
 export const REQUIRED_PERMISSIONS = 'required_permissions';
+
+interface GuardUser { id: string; role?: string; school_id?: string; }
 
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly prisma: PrismaService,
+    @Optional() private readonly connections?: ConnectionManager,
+    @Optional() private readonly central?: CentralPrismaService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const requiredRoles =
-      this.reflector.getAllAndOverride<string[]>(REQUIRED_ROLES, [
-        context.getHandler(),
-        context.getClass(),
-      ]) ?? [];
-    const requiredPermissions =
-      this.reflector.getAllAndOverride<string[]>(REQUIRED_PERMISSIONS, [
-        context.getHandler(),
-        context.getClass(),
-      ]) ?? [];
+    const requiredRoles = this.reflector.getAllAndOverride<string[]>(REQUIRED_ROLES, [
+      context.getHandler(), context.getClass(),
+    ]) ?? [];
+    const requiredPermissions = this.reflector.getAllAndOverride<string[]>(REQUIRED_PERMISSIONS, [
+      context.getHandler(), context.getClass(),
+    ]) ?? [];
     if (!requiredRoles.length && !requiredPermissions.length) return true;
 
-    const request = context
-      .switchToHttp()
-      .getRequest<{ user?: { id: string } }>();
-    if (!request.user?.id) return false;
-    const memberships = await this.prisma.user_roles.findMany({
-      where: { user_id: request.user.id },
-      include: {
-        roles: {
-          include: {
-            role_permissions: { include: { permissions: true } },
-          },
-        },
-      },
+    const request = context.switchToHttp().getRequest<{ user?: GuardUser }>();
+    const user = request.user;
+    if (!user?.id) return false;
+
+    if (user.role === 'developer') {
+      if (!this.central) return false;
+      const developer = await this.central.developers.findUnique({ where: { id: user.id } });
+      return Boolean(developer && developer.status === 'active' &&
+        (!requiredRoles.length || requiredRoles.includes('developer')) && requiredPermissions.length === 0);
+    }
+
+    const db = user.school_id && this.connections
+      ? await this.connections.getClient(user.school_id)
+      : this.prisma;
+    const memberships = await db.user_roles.findMany({
+      where: { user_id: user.id },
+      include: { roles: { include: { role_permissions: { include: { permissions: true } } } } },
     });
     const roleCodes = memberships.map((membership) => membership.roles.code);
     const permissionCodes = memberships.flatMap((membership) =>
       membership.roles.role_permissions.map((item) => item.permissions.code),
     );
-    const rolesAllowed =
-      !requiredRoles.length ||
-      requiredRoles.some((code) => roleCodes.includes(code));
-    const permissionsAllowed = requiredPermissions.every((code) =>
-      permissionCodes.includes(code),
-    );
+    const rolesAllowed = !requiredRoles.length || requiredRoles.some((code) => roleCodes.includes(code));
+    const permissionsAllowed = requiredPermissions.every((code) => permissionCodes.includes(code));
     return rolesAllowed && permissionsAllowed;
   }
 }
