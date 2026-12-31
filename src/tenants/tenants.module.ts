@@ -15,6 +15,10 @@ import { TenantsService } from './tenants.service';
 })
 export class TenantsModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(TenantMiddleware).forRoutes({ path: 'auth/login', method: RequestMethod.POST });
+    consumer.apply(TenantMiddleware).forRoutes(
+      { path: 'auth/login', method: RequestMethod.POST },
+      { path: 'auth/oauth/google/callback', method: RequestMethod.GET },
+      { path: 'auth/oauth/apple/callback', method: RequestMethod.GET },
+    );
   }
 }
