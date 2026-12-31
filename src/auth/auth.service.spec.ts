@@ -34,6 +34,7 @@ describe('AuthService', () => {
   };
   let jwt: { signAsync: jest.Mock; decode: jest.Mock; verifyAsync: jest.Mock };
   let config: { getOrThrow: jest.Mock };
+  let connections: { getClient: jest.Mock };
   let passwordHash: string;
   const encryptionKey = Buffer.alloc(32, 7);
   const hash = (value: string) =>
@@ -86,7 +87,7 @@ describe('AuthService', () => {
         Promise.resolve(options.expiresIn === '15m' ? 'access.jwt' : 'refresh.jwt'),
       ),
       decode: jest.fn().mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 7 * 86400 }),
-      verifyAsync: jest.fn().mockResolvedValue({ sub: 'u1', jti: 'test-jti' }),
+      verifyAsync: jest.fn().mockResolvedValue({ sub: 'u1', school_id: 'school-1', jti: 'test-jti' }),
     };
     config = {
       getOrThrow: jest.fn(
@@ -98,10 +99,12 @@ describe('AuthService', () => {
           })[key],
       ),
     };
+    connections = { getClient: jest.fn().mockResolvedValue(prisma) };
     service = new AuthService(
       prisma as unknown as PrismaService,
       jwt as unknown as JwtService,
       config as unknown as ConfigService,
+      connections as never,
     );
   });
 
