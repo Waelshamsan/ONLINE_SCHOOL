@@ -39,7 +39,7 @@ describe('DeveloperAuthService', () => {
       signAsync: jest.fn((_payload: unknown, options: { expiresIn?: string }) =>
         Promise.resolve(options.expiresIn === '15m' ? 'developer-access' : 'developer-refresh')),
       decode: jest.fn().mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 7 * 86400 }),
-      verifyAsync: jest.fn().mockResolvedValue({ sub: 'd1', jti: 'jti-1' }),
+      verifyAsync: jest.fn().mockResolvedValue({ sub: 'd1', role: 'developer', jti: 'jti-1' }),
     };
     config = { getOrThrow: jest.fn((name: string) => ({
       JWT_SECRET: 'access-secret',
