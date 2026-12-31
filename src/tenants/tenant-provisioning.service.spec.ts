@@ -9,6 +9,7 @@ jest.mock('pg', () => ({
 jest.mock('../generated/prisma/client', () => ({ PrismaClient: jest.fn() }));
 
 import { spawnSync } from 'node:child_process';
+import { createCipheriv, randomBytes } from 'node:crypto';
 import { Client } from 'pg';
 import { ConfigService } from '@nestjs/config';
 import { CentralPrismaService } from '../central/central-prisma.service';
@@ -22,6 +23,14 @@ describe('TenantProvisioningService', () => {
   let service: TenantProvisioningService;
   let query: jest.Mock;
 
+  const encryptedPassword = () => {
+    const key = Buffer.alloc(32, 1);
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', key, iv);
+    const data = Buffer.concat([cipher.update('tenant-password', 'utf8'), cipher.final()]);
+    return [iv, cipher.getAuthTag(), data].map((part) => part.toString('base64url')).join('.');
+  };
+
   beforeEach(() => {
     query = jest.fn().mockResolvedValue({ rowCount: 0, rows: [] });
     (Client as unknown as jest.Mock).mockImplementation(() => ({
@@ -34,7 +43,7 @@ describe('TenantProvisioningService', () => {
       schools: {
         findUniqueOrThrow: jest.fn().mockResolvedValue({
           id: 'school-1', db_name: 'school_one', db_user: 'tenant_user',
-          db_password_encrypted: 'AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAA.AA',
+          db_password_encrypted: encryptedPassword(),
           db_host: 'localhost', db_port: 5432,
         }),
         update: jest.fn().mockResolvedValue({}),
