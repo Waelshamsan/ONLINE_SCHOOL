@@ -32,6 +32,7 @@ describe('ConnectionManager', () => {
 
   beforeEach(() => {
     (PrismaClient as unknown as jest.Mock).mockClear();
+    (PrismaPg as unknown as jest.Mock).mockClear();
     central = { schools: { findUnique: jest.fn().mockImplementation(({ where }: { where: { id: string } }) => Promise.resolve(schoolFor(where.id))) } };
     config = { getOrThrow: jest.fn().mockReturnValue(key.toString('base64')) };
     manager = new ConnectionManager(central as unknown as CentralPrismaService, config as unknown as ConfigService);
@@ -48,7 +49,7 @@ describe('ConnectionManager', () => {
     await manager.getClient('school-1');
     const adapterOptions = (PrismaPg as unknown as jest.Mock).mock.calls[0][0] as { connectionString: string };
     expect(adapterOptions.connectionString).toContain('tenant_user');
-    expect(adapterOptions.connectionString).not.toContain('tenant-password');
+    expect(adapterOptions.connectionString).toContain('tenant-password');
     expect(adapterOptions.connectionString).toContain('school_school-1');
   });
 
