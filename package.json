@@ -102,7 +102,7 @@
       }
     },
     "coveragePathIgnorePatterns": [
-      "<rootDir>/src/generated/prisma/",
+      "<rootDir>/src/generated/",
       "<rootDir>/src/types/"
     ]
   },
