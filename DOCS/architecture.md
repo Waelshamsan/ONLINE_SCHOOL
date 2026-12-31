@@ -433,9 +433,9 @@ Ops Layer:
 ================================================================================
 12. Data Model (نموذج البيانات)
 ================================================================================
-12.1 Central DB (6 جداول):
+12.1 Central DB (7 جداول):
 - schools, school_admins, developers, developer_settings,
-  school_quota_requests, audit_logs_central.
+  school_quota_requests, audit_logs_central, developer_sessions.
 
 12.2 School DB (203 جدولاً):
 - Identity & Access (11)
