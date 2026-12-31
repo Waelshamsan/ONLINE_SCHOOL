@@ -7,16 +7,19 @@ describe('TenantsService', () => {
   let central: any;
   let provisioning: any;
   let config: any;
+  let connections: any;
   let service: TenantsService;
 
   beforeEach(() => {
     central = { schools: { create: jest.fn(), findUnique: jest.fn(), findMany: jest.fn(), update: jest.fn() } };
     provisioning = { provision: jest.fn().mockResolvedValue({ success: true }) };
     config = { getOrThrow: jest.fn().mockReturnValue(Buffer.alloc(32, 3).toString('base64')) };
+    connections = { invalidate: jest.fn().mockResolvedValue(undefined) };
     service = new TenantsService(
       central as unknown as CentralPrismaService,
       provisioning as unknown as TenantProvisioningService,
       config as unknown as ConfigService,
+      connections as never,
     );
   });
 
