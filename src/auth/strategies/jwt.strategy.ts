@@ -2,7 +2,6 @@ import { Injectable, UnauthorizedException, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { PrismaService } from '../../prisma/prisma.service';
 import { CentralPrismaService } from '../../central/central-prisma.service';
 import { ConnectionManager } from '../../tenants/connection-manager.service';
 
@@ -12,7 +11,6 @@ interface JwtPayload { sub: string; role: string; email: string; school_id?: str
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
     config: ConfigService,
-    private readonly prisma: PrismaService,
     @Optional() private readonly connections?: ConnectionManager,
     @Optional() private readonly central?: CentralPrismaService,
   ) {
