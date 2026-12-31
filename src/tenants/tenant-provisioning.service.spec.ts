@@ -11,8 +11,6 @@ jest.mock('../generated/prisma/client', () => ({ PrismaClient: jest.fn() }));
 
 import { PrismaClient } from '../generated/prisma/client';
 
-import { PrismaClient } from '../generated/prisma/client';
-
 import { execFile } from 'node:child_process';
 import { createCipheriv, randomBytes } from 'node:crypto';
 import { Client } from 'pg';
