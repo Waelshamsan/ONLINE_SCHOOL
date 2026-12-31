@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../generated/prisma/client';
 import { Client } from 'pg';
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createDecipheriv } from 'node:crypto';
 import * as argon2 from 'argon2';
 import { execFile } from 'node:child_process';
 import { CentralPrismaService } from '../central/central-prisma.service';
