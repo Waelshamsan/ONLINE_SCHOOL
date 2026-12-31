@@ -11,9 +11,12 @@ describe('DeveloperAuthService', () => {
   const key = Buffer.alloc(32, 9);
   const hash = (value: string) => createHash('sha256').update(value).digest('hex');
   let service: DeveloperAuthService;
-  let central: any;
-  let jwt: any;
-  let config: any;
+  let central: {
+    developers: { findUnique: jest.Mock; update: jest.Mock };
+    developer_sessions: { create: jest.Mock; findFirst: jest.Mock; updateMany: jest.Mock };
+  };
+  let jwt: { signAsync: jest.Mock; decode: jest.Mock; verifyAsync: jest.Mock };
+  let config: { getOrThrow: jest.Mock };
   let passwordHash: string;
   const encrypted = (secret: string) => {
     const iv = randomBytes(12);
