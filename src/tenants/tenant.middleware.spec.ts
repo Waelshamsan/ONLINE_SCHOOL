@@ -28,7 +28,6 @@ describe('TenantMiddleware', () => {
     await middleware.use(request, {} as unknown as Response, next);
     expect(central.schools.findUnique).toHaveBeenCalledWith({ where: { code: 'school1' } });
     expect(request.tenant).toEqual({ school_id: 'school-1', db_name: 'school_school1' });
-    expect(request.tenant.db_url).toBeUndefined();
     expect(next).toHaveBeenCalled();
   });
 
