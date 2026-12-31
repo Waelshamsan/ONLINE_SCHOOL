@@ -232,13 +232,13 @@ export class AuthService {
       if ((MANDATORY_2FA_ROLES as readonly string[]).includes(user.role) && !user.two_factor_enabled) {
         throw new ForbiddenException('TWO_FACTOR_ENROLLMENT_REQUIRED');
       }
-      return this.issueTokens({ id: user.id, role: user.role, email: user.email }, {});
+      return this.issueTokens({ id: user.id, role: user.role, email: user.email }, { schoolId: tenant?.school_id }, db);
     }
     if (!profile.email) throw new BadRequestException('Provider did not supply an email');
     const email = profile.email.toLowerCase();
-    const existing = await this.prisma.users.findUnique({ where: { email } });
+    const existing = await db.users.findUnique({ where: { email } });
     if (existing) throw new ConflictException('Email already belongs to another account; account linking requires authenticated flow');
-    const user = await this.prisma.users.create({
+    const user = await db.users.create({
       data: {
         email,
         full_name: profile.fullName || email,
@@ -248,6 +248,6 @@ export class AuthService {
         oauth_links: { create: { provider, provider_user_id: providerUserId } },
       },
     });
-    return this.issueTokens({ id: user.id, role: user.role, email: user.email }, {});
+    return this.issueTokens({ id: user.id, role: user.role, email: user.email }, { schoolId: tenant?.school_id }, db);
   }
 }
