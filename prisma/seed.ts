@@ -322,5 +322,4 @@ main()
   })
   .finally(async () => {
     await prisma.$disconnect();
-  });,
-    'audit.view'
+  });
