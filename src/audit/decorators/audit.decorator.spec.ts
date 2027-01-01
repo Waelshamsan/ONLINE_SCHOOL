@@ -7,7 +7,11 @@ describe('Audit decorator', () => {
       @Audit({ action: 'users.create', entity: 'users' })
       create() {}
     }
-    const metadata = new Reflector().get(AUDIT_METADATA_KEY, Example.prototype.create);
+
+    const metadata = new Reflector().get(
+      AUDIT_METADATA_KEY,
+      Example.prototype.create,
+    );
     expect(metadata).toEqual({ action: 'users.create', entity: 'users' });
   });
 });
