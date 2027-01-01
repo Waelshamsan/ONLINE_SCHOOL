@@ -24,9 +24,7 @@ export class PermissionsGuard implements CanActivate {
       ]) ?? [];
     if (!required.length) return true;
 
-    const request = context
-      .switchToHttp()
-      .getRequest<AuthenticatedRequest>();
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const user = request.user;
 
     // Developers are platform administrators. TenantMiddleware resolves the
