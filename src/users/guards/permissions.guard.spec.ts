@@ -14,6 +14,32 @@ describe('PermissionsGuard', () => {
       switchToHttp: () => ({ getRequest: () => request }),
     }) as unknown as ExecutionContext;
 
+  it('allows a developer to access the selected school audit route', async () => {
+    const reflector = {
+      getAllAndOverride: jest.fn().mockReturnValue(['audit.view']),
+    };
+    const prisma = { user_roles: { findMany: jest.fn() } };
+    const guard = new PermissionsGuard(
+      reflector as unknown as Reflector,
+      prisma as unknown as PrismaService,
+    );
+
+    await expect(
+      guard.canActivate(
+        makeContext(
+          function findAll() {
+            return undefined;
+          },
+          {
+            user: { id: 'developer-1', role: 'developer' },
+            tenant: { school_id: 'school-123' },
+          },
+        ),
+      ),
+    ).resolves.toBe(true);
+    expect(prisma.user_roles.findMany).not.toHaveBeenCalled();
+  });
+
   it('allows self access to findOne without users.view', async () => {
     const reflector = {
       getAllAndOverride: jest.fn().mockReturnValue(['users.view']),
