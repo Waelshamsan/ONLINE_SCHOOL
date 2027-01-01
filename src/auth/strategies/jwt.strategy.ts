@@ -10,6 +10,7 @@ interface JwtPayload {
   role: string;
   email: string;
   school_id?: string | null;
+  scope?: string;
 }
 
 @Injectable()
@@ -29,6 +30,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   async validate(
     payload: JwtPayload,
   ): Promise<{ id: string; role: string; email: string; school_id?: string }> {
+    if (
+      payload.scope === '2fa_setup' ||
+      payload.scope === 'developer_2fa_setup'
+    ) {
+      throw new UnauthorizedException('Invalid token scope');
+    }
     if (payload.role === 'developer') {
       if (!this.central || !payload.sub || payload.school_id !== null)
         throw new UnauthorizedException('Invalid developer token');

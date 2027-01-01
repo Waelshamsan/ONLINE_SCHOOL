@@ -5,6 +5,7 @@ export interface AuthenticatedUser {
   role: string;
   email: string;
   school_id?: string;
+  tokenScope?: '2fa_setup' | 'developer_2fa_setup';
 }
 
 export const CurrentUser = createParamDecorator(

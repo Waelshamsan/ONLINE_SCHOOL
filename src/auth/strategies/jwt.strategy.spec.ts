@@ -21,6 +21,21 @@ describe('JwtStrategy', () => {
     );
   });
 
+  it.each(['2fa_setup', 'developer_2fa_setup'])(
+    'rejects setup-token scope %s',
+    async (scope) => {
+      await expect(
+        strategy.validate({
+          sub: 'u1',
+          role: 'admin',
+          email: 'a@b.com',
+          school_id: 'school-1',
+          scope,
+        }),
+      ).rejects.toThrow('Invalid token scope');
+    },
+  );
+
   it('returns a minimal authenticated principal for an active school user', async () => {
     prisma.users.findUnique.mockResolvedValue({
       id: 'u1',

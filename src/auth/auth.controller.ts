@@ -18,6 +18,7 @@ import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { LogoutDto } from './dto/logout.dto';
 import { TwoFactorVerifyDto } from './dto/two-factor-verify.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { SetupOrAccessGuard } from './guards/setup-or-access.guard';
 import {
   CurrentUser,
   AuthenticatedUser,
@@ -52,20 +53,25 @@ export class AuthController {
   }
 
   @Post('2fa/setup')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SetupOrAccessGuard)
   @ApiBearerAuth()
   setup(@CurrentUser() user: AuthenticatedUser) {
     return this.auth.setupTwoFactor(user.id, user.school_id);
   }
 
   @Post('2fa/verify')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SetupOrAccessGuard)
   @ApiBearerAuth()
   verify(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: TwoFactorVerifyDto,
   ) {
-    return this.auth.verifyTwoFactor(user.id, dto.code, user.school_id);
+    return this.auth.verifyTwoFactor(
+      user.id,
+      dto.code,
+      user.school_id,
+      user.tokenScope === '2fa_setup',
+    );
   }
 
   @Get('me')

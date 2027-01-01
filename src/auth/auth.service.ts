@@ -177,10 +177,21 @@ export class AuthService {
     const mandatory = (MANDATORY_2FA_ROLES as readonly string[]).includes(
       user.role,
     );
-    if ((mandatory || user.two_factor_enabled) && !dto.twoFactorCode)
-      throw new ForbiddenException('TWO_FACTOR_REQUIRED');
-    if (mandatory && !user.two_factor_enabled)
-      throw new ForbiddenException('TWO_FACTOR_ENROLLMENT_REQUIRED');
+    if (mandatory && !user.two_factor_enabled) {
+      const schoolId = metadata.tenant?.school_id;
+      if (!schoolId)
+        throw new UnauthorizedException('School identity is missing');
+      const setupToken = await this.jwt.signAsync(
+        { sub: user.id, scope: '2fa_setup', school_id: schoolId },
+        {
+          secret: this.config.getOrThrow<string>('JWT_SECRET'),
+          expiresIn: '10m',
+        },
+      );
+      return { requires2faSetup: true, setupToken };
+    }
+    if (user.two_factor_enabled && !dto.twoFactorCode)
+      return { requires2fa: true };
     if (user.two_factor_enabled) {
       if (!user.totp_secret)
         throw new UnauthorizedException('2FA is not configured');
@@ -311,7 +322,11 @@ export class AuthService {
     const user = await db.users.findUnique({ where: { id: userId } });
     if (!user) throw new UnauthorizedException();
     const secret = authenticator.generateSecret();
-    const otpauth = authenticator.keyuri(user.email, 'ONLINE SCHOOL', secret);
+    const otpauthUri = authenticator.keyuri(
+      user.email,
+      'ONLINE SCHOOL',
+      secret,
+    );
     await db.users.update({
       where: { id: userId },
       data: {
@@ -319,10 +334,19 @@ export class AuthService {
         two_factor_enabled: false,
       },
     });
-    return { secret, qrCodeDataUrl: await QRCode.toDataURL(otpauth) };
+    return {
+      secret,
+      otpauthUri,
+      qrCodeDataUrl: await QRCode.toDataURL(otpauthUri),
+    };
   }
 
-  async verifyTwoFactor(userId: string, code: string, schoolId?: string) {
+  async verifyTwoFactor(
+    userId: string,
+    code: string,
+    schoolId?: string,
+    completeLogin = false,
+  ) {
     const db = await this.tenantDb(schoolId);
     const user = await db.users.findUnique({ where: { id: userId } });
     if (!user?.totp_secret)
@@ -337,9 +361,17 @@ export class AuthService {
       data: {
         two_factor_enabled: true,
         backup_codes: backupCodes.map((item) => this.hashToken(item)),
+        ...(completeLogin ? { last_login_at: new Date() } : {}),
       },
     });
-    return { enabled: true, backupCodes };
+    const result = { enabled: true, backupCodes };
+    if (!completeLogin) return result;
+    const tokens = await this.issueTokens(
+      { id: user.id, role: user.role, email: user.email },
+      { schoolId },
+      db,
+    );
+    return { ...result, ...tokens };
   }
 
   async me(userId: string, schoolId?: string) {

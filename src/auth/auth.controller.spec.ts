@@ -88,6 +88,7 @@ describe('AuthController', () => {
       'u1',
       '123456',
       'school-1',
+      false,
     );
   });
 

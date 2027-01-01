@@ -1,6 +1,15 @@
+jest.mock('qrcode', () => ({
+  __esModule: true,
+  default: {
+    toDataURL: jest
+      .fn()
+      .mockResolvedValue('data:image/png;base64,mocked-qr-code'),
+  },
+}));
+
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import * as argon2 from 'argon2';
 import { authenticator } from 'otplib';
@@ -89,7 +98,7 @@ describe('DeveloperAuthService', () => {
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it('requires mandatory developer 2FA enrollment', async () => {
+  it('issues a developer setup token when 2FA is not enabled', async () => {
     central.developers.findUnique.mockResolvedValue({
       id: 'd1',
       email: 'dev@example.com',
@@ -103,7 +112,37 @@ describe('DeveloperAuthService', () => {
         email: 'dev@example.com',
         password: 'developer-password',
       }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    ).resolves.toEqual({
+      requires2faSetup: true,
+      setupToken: 'developer-refresh',
+    });
+    expect(jwt.signAsync).toHaveBeenCalledWith(
+      { sub: 'd1', scope: 'developer_2fa_setup' },
+      expect.objectContaining({
+        secret: 'access-secret',
+        expiresIn: '10m',
+      }),
+    );
+    expect(central.developer_sessions.create).not.toHaveBeenCalled();
+  });
+
+  it('requests a second factor when developer 2FA is already enabled', async () => {
+    central.developers.findUnique.mockResolvedValue({
+      id: 'd1',
+      email: 'dev@example.com',
+      password_hash: passwordHash,
+      status: 'active',
+      two_factor_enabled: true,
+      totp_secret: encrypted(authenticator.generateSecret()),
+      backup_codes: [],
+    });
+    await expect(
+      service.login({
+        email: 'dev@example.com',
+        password: 'developer-password',
+      }),
+    ).resolves.toEqual({ requires2fa: true });
+    expect(central.developer_sessions.create).not.toHaveBeenCalled();
   });
 
   it('issues access and refresh JWTs and stores only the refresh hash', async () => {
@@ -136,6 +175,77 @@ describe('DeveloperAuthService', () => {
           developer_id: 'd1',
           refresh_token_hash: hash('developer-refresh'),
           user_agent: 'jest',
+        }),
+      }),
+    );
+  });
+
+  it('stores an encrypted developer TOTP secret and returns its QR data', async () => {
+    central.developers.findUnique.mockResolvedValue({
+      id: 'd1',
+      email: 'dev@example.com',
+      status: 'active',
+      two_factor_enabled: false,
+    });
+    const result = await service.setupTwoFactor('d1');
+    expect(result.secret).toBeTruthy();
+    expect(result.otpauthUri).toContain('otpauth://totp/');
+    expect(result.qrCodeDataUrl).toMatch(/^data:image/);
+    const stored = central.developers.update.mock.calls[0][0].data.totp_secret;
+    expect(stored.split('.')).toHaveLength(3);
+    expect(central.developers.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ two_factor_enabled: false }),
+      }),
+    );
+  });
+
+  it('rejects developer verification before setup and invalid codes', async () => {
+    central.developers.findUnique.mockResolvedValue({
+      id: 'd1',
+      email: 'dev@example.com',
+      status: 'active',
+      totp_secret: null,
+    });
+    await expect(
+      service.verifyTwoFactor('d1', '123456'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    central.developers.findUnique.mockResolvedValue({
+      id: 'd1',
+      email: 'dev@example.com',
+      status: 'active',
+      totp_secret: encrypted(authenticator.generateSecret()),
+    });
+    await expect(
+      service.verifyTwoFactor('d1', '000000'),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('issues tokens after developer setup verification', async () => {
+    const secret = authenticator.generateSecret();
+    central.developers.findUnique.mockResolvedValue({
+      id: 'd1',
+      email: 'dev@example.com',
+      status: 'active',
+      totp_secret: encrypted(secret),
+    });
+    const result = await service.verifyTwoFactor(
+      'd1',
+      authenticator.generate(secret),
+      true,
+      { ip: '127.0.0.1', userAgent: 'jest' },
+    );
+    expect(result).toMatchObject({
+      enabled: true,
+      accessToken: 'developer-access',
+      refreshToken: 'developer-refresh',
+    });
+    expect(central.developer_sessions.create).toHaveBeenCalled();
+    expect(central.developers.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          two_factor_enabled: true,
+          backup_codes: expect.arrayContaining([expect.any(String)]),
         }),
       }),
     );

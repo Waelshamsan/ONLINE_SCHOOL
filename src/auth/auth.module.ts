@@ -12,6 +12,8 @@ import { GoogleStrategy } from './strategies/google.strategy';
 import { AppleOAuthStrategy } from './strategies/apple.strategy';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
+import { SetupOrAccessGuard } from './guards/setup-or-access.guard';
+import { DeveloperSetupOrAccessGuard } from './guards/developer-setup-or-access.guard';
 
 @Global()
 @Module({
@@ -30,7 +32,16 @@ import { RolesGuard } from './guards/roles.guard';
     AppleOAuthStrategy,
     JwtAuthGuard,
     RolesGuard,
+    SetupOrAccessGuard,
+    DeveloperSetupOrAccessGuard,
   ],
-  exports: [AuthService, DeveloperAuthService, JwtAuthGuard, RolesGuard],
+  exports: [
+    AuthService,
+    DeveloperAuthService,
+    JwtAuthGuard,
+    RolesGuard,
+    SetupOrAccessGuard,
+    DeveloperSetupOrAccessGuard,
+  ],
 })
 export class AuthModule {}
