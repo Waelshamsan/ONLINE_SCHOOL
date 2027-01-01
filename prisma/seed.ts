@@ -186,7 +186,7 @@ const rolePermissionCodes: Record<string, string[]> = {
     'permissions.create',
     'permissions.edit',
     'permissions.delete',
-    'audit.view'
+    'audit.view',
   ],
   admin: [
     'users.view',
@@ -221,8 +221,8 @@ const rolePermissionCodes: Record<string, string[]> = {
     'permissions.view',
     'permissions.create',
     'permissions.edit',
-    'permissions.delete',,
-    'audit.view'
+    'permissions.delete',
+    'audit.view',
   ],
   branch_admin: [
     'users.view',
@@ -256,7 +256,12 @@ const rolePermissionCodes: Record<string, string[]> = {
     'monitoring.view',
     'reports.view',
   ],
-  integrity_officer: ['monitoring.view', 'monitoring.details', 'reports.view', 'audit.view'],
+  integrity_officer: [
+    'monitoring.view',
+    'monitoring.details',
+    'reports.view',
+    'audit.view',
+  ],
 };
 
 async function main() {
