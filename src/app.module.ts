@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { RbacModule } from './rbac/rbac.module';
 import { TenantsModule } from './tenants/tenants.module';
+import { DatabaseModule } from './database/database.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { TenantsModule } from './tenants/tenants.module';
     UsersModule,
     RbacModule,
     TenantsModule,
+    DatabaseModule,
   ],
   controllers: [AppController],
   providers: [AppService],
