@@ -4,13 +4,20 @@ import { AuditModule } from './audit.module';
 
 describe('AuditModule', () => {
   it('registers the audit controller and global interceptor', () => {
-    expect(Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, AuditModule)).toHaveLength(1);
-    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, AuditModule) as Array<{
+    expect(
+      Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, AuditModule),
+    ).toHaveLength(1);
+    const providers = Reflect.getMetadata(
+      MODULE_METADATA.PROVIDERS,
+      AuditModule,
+    ) as Array<{
       provide?: unknown;
       useClass?: unknown;
     }>;
-    expect(providers).toEqual(expect.arrayContaining([
-      expect.objectContaining({ provide: APP_INTERCEPTOR }),
-    ]));
+    expect(providers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ provide: APP_INTERCEPTOR }),
+      ]),
+    );
   });
 });
