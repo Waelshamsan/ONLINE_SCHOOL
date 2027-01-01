@@ -84,7 +84,7 @@ describe('ConnectionManager', () => {
       $disconnect: jest.fn().mockResolvedValue(undefined),
     }));
     await expect(manager.getClient('school-1')).rejects.toThrow('connection failed');
-    expect((PrismaClient as unknown as jest.Mock).mock.results[0].value.$disconnect).toHaveBeenCalled();
+    expect((PrismaClient as unknown as jest.Mock).mock.results[0]?.value?.$disconnect).toHaveBeenCalled();
   });
 
   it('evicts and disconnects the least recently used client at the 50-client limit', async () => {
