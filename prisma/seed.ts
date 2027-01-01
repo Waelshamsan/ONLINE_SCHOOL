@@ -186,7 +186,7 @@ const rolePermissionCodes: Record<string, string[]> = {
     'permissions.create',
     'permissions.edit',
     'permissions.delete',
-    'audit.view',
+
   ],
   admin: [
     'users.view',
