@@ -1,0 +1,22 @@
+import { Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { AuthModule } from '../auth/auth.module';
+import { PermissionsGuard } from '../users/guards/permissions.guard';
+import { AuditController } from './audit.controller';
+import { AuditInterceptor } from './audit.interceptor';
+import { AuditService } from './audit.service';
+
+@Module({
+  imports: [AuthModule],
+  controllers: [AuditController],
+  providers: [
+    AuditService,
+    PermissionsGuard,
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: AuditInterceptor,
+    },
+  ],
+  exports: [AuditService],
+})
+export class AuditModule {}
