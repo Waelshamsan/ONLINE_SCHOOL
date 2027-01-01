@@ -185,7 +185,7 @@ const rolePermissionCodes: Record<string, string[]> = {
     'permissions.view',
     'permissions.create',
     'permissions.edit',
-    'permissions.delete',,
+    'permissions.delete',
     'audit.view'
   ],
   admin: [
@@ -240,14 +240,13 @@ const rolePermissionCodes: Record<string, string[]> = {
   ],
   vice_principal: ['roles.view', 'permissions.view'],
   secretary: [],
-  IT_supervisor: ['roles.view', 'permissions.view'],
+  IT_supervisor: ['roles.view', 'permissions.view', 'audit.view'],
   teacher: [
     'exams.create',
     'exams.grade',
     'questions.view',
     'questions.review',
-    'reports.view',,
-    'audit.view'
+    'reports.view',
   ],
   student: [],
   guardian: [],
@@ -257,7 +256,7 @@ const rolePermissionCodes: Record<string, string[]> = {
     'monitoring.view',
     'reports.view',
   ],
-  integrity_officer: ['monitoring.view', 'monitoring.details', 'reports.view'],
+  integrity_officer: ['monitoring.view', 'monitoring.details', 'reports.view', 'audit.view'],
 };
 
 async function main() {
