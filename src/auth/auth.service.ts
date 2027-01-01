@@ -191,7 +191,7 @@ export class AuthService {
       return { requires2faSetup: true, setupToken };
     }
     if (user.two_factor_enabled && !dto.twoFactorCode)
-      throw new ForbiddenException('TWO_FACTOR_REQUIRED');
+      return { requires2fa: true };
     if (user.two_factor_enabled) {
       if (!user.totp_secret)
         throw new UnauthorizedException('2FA is not configured');

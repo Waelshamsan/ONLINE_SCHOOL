@@ -146,6 +146,7 @@ export class DeveloperAuthService {
       );
       return { requires2faSetup: true, setupToken };
     }
+    if (!dto.twoFactorCode) return { requires2fa: true };
     if (!developer.totp_secret)
       throw new UnauthorizedException('2FA is not configured');
     let valid = false;

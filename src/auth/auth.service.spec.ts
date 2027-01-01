@@ -183,13 +183,13 @@ describe('AuthService', () => {
     });
   });
 
-  it('requires a second factor for enabled accounts', async () => {
+  it('requests a second factor for enabled accounts', async () => {
     prisma.users.findUnique.mockResolvedValue(
       localUser({ two_factor_enabled: true }),
     );
     await expect(
       service.login({ email: 'a@b.com', password: 'password123' }, {}),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    ).resolves.toEqual({ requires2fa: true });
   });
 
   it('issues a tenant-scoped setup token for an admin without 2FA', async () => {

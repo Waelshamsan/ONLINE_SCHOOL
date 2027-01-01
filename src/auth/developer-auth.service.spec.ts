@@ -121,6 +121,25 @@ describe('DeveloperAuthService', () => {
     expect(central.developer_sessions.create).not.toHaveBeenCalled();
   });
 
+  it('requests a second factor when developer 2FA is already enabled', async () => {
+    central.developers.findUnique.mockResolvedValue({
+      id: 'd1',
+      email: 'dev@example.com',
+      password_hash: passwordHash,
+      status: 'active',
+      two_factor_enabled: true,
+      totp_secret: encrypted(authenticator.generateSecret()),
+      backup_codes: [],
+    });
+    await expect(
+      service.login({
+        email: 'dev@example.com',
+        password: 'developer-password',
+      }),
+    ).resolves.toEqual({ requires2fa: true });
+    expect(central.developer_sessions.create).not.toHaveBeenCalled();
+  });
+
   it('issues access and refresh JWTs and stores only the refresh hash', async () => {
     const secret = authenticator.generateSecret();
     central.developers.findUnique.mockResolvedValue({
