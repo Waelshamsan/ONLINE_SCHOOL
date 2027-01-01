@@ -35,7 +35,7 @@ export class AuditInterceptor implements NestInterceptor {
     next: CallHandler,
   ): Observable<unknown> {
     const request = context.switchToHttp().getRequest<AuditRequest>();
-    if (!['POST', 'PATCH', 'DELETE'].includes(request.method?.toUpperCase())) {
+    if (!['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method?.toUpperCase())) {
       return next.handle();
     }
     const metadata = this.reflector.getAllAndOverride<AuditMetadata>(
