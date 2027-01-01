@@ -63,11 +63,17 @@
 
 ## ADR-008: RLS + FORCE ROW LEVEL SECURITY
 
-- **التاريخ:** 2026-12-27
+- **التاريخ:** 2026-12-27 (تحديث تنفيذي: 2027-01-01)
 - **الحالة:** معتمد
-- **السياق:** عزل الفروع داخل قاعدة المدرسة.
-- **القرار:** RLS على 7 جداول + FORCE ROW LEVEL SECURITY + `app.current_branch` في Transaction.
-- **النتائج:** عزل قوي، لكن يتطلب Middleware + اختبارات.
+- **السياق:** عزل الفروع داخل قاعدة المدرسة، وضمان أن غياب سياق الفرع لا يسمح بقراءة أي صف ولا يؤدي إلى خطأ PostgreSQL غير متوقع.
+- **القرار:**
+  - تفعيل RLS + FORCE ROW LEVEL SECURITY على الجداول السبعة: `students`, `sections`, `grades`, `subjects`, `lessons`, `timetable_slots`, `teacher_assignments`.
+  - ضبط `app.current_branch` داخل Transaction باستخدام `SET LOCAL`.
+  - جميع سياسات القراءة/التعديل العامة تستخدم `branch_id = current_setting('app.current_branch', true)::uuid` في `USING`.
+  - سياسات INSERT تستخدم التعبير نفسه في `WITH CHECK`.
+  - استخدام `missing_ok = true` يجعل القيمة NULL عندما لا يكون إعداد الفرع موجوداً؛ وبذلك يكون شرط السياسة غير محقق (fail-closed) وتُرجع SELECT صفر صفوف بدلاً من رمي خطأ.
+  - تحديث السياسات القائمة عبر SQL Migration؛ لا تُنشأ سياسات بديلة ولا يُغيّر نطاق الجداول.
+- **النتائج:** عزل الفروع يبقى فعالاً حتى عند غياب سياق الفرع. يجب تشغيل Integration Test بحساب قاعدة بيانات لا يملك SUPERUSER أو BYPASSRLS، للتحقق من صفر صفوف دون سياق ومن ظهور صفوف الفرع المحدد عند ضبط السياق.
 
 ## ADR-009: 20,000 مسجل (2,000–3,000 متزامن)
 
