@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface CreateAuditLogInput {
@@ -6,8 +7,8 @@ export interface CreateAuditLogInput {
   action: string;
   entity_type: string;
   entity_id?: string | null;
-  before_json?: object | null;
-  after_json?: object | null;
+  before_json?: Prisma.InputJsonValue | null;
+  after_json?: Prisma.InputJsonValue | null;
   ip_address?: string | null;
   user_agent?: string | null;
 }
