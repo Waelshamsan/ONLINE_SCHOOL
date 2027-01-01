@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
-import { AuditService } from './audit.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from './audit.service';
 
 describe('AuditService', () => {
   let service: AuditService;
@@ -27,6 +27,7 @@ describe('AuditService', () => {
       user_agent: 'test-agent',
       after_json: { role: 'student' },
     };
+
     await expect(service.log(input)).resolves.toEqual({ id: 'log-1' });
     expect(prisma.audit_logs.create).toHaveBeenCalledWith({
       data: {
@@ -43,6 +44,7 @@ describe('AuditService', () => {
       action: 'auth.login',
       entity_type: 'users',
     });
+
     expect(prisma.audit_logs.create).toHaveBeenCalledWith({
       data: {
         actor_id: null,
@@ -69,11 +71,14 @@ describe('AuditService', () => {
       created_at: new Date('2027-01-01T00:00:00.000Z'),
     };
     const second = { ...first, id: 'b' };
-    const cursor = Buffer.from(JSON.stringify({
-      id: 'z',
-      created_at: '2027-01-02T00:00:00.000Z',
-    })).toString('base64url');
+    const cursor = Buffer.from(
+      JSON.stringify({
+        id: 'z',
+        created_at: '2027-01-02T00:00:00.000Z',
+      }),
+    ).toString('base64url');
     prisma.audit_logs.findMany.mockResolvedValue([first, second]);
+
     const result = await service.findAll({
       cursor,
       limit: 1,
@@ -84,31 +89,36 @@ describe('AuditService', () => {
       to_date: '2027-01-03T00:00:00.000Z',
       order: 'desc',
     });
+
     expect(result.data).toEqual([first]);
     expect(result.hasMore).toBe(true);
     expect(result.nextCursor).toBe(
-      Buffer.from(JSON.stringify({
-        id: 'a',
-        created_at: '2027-01-01T00:00:00.000Z',
-      })).toString('base64url'),
+      Buffer.from(
+        JSON.stringify({
+          id: 'a',
+          created_at: '2027-01-01T00:00:00.000Z',
+        }),
+      ).toString('base64url'),
     );
     const args = prisma.audit_logs.findMany.mock.calls[0][0];
-    expect(args.where).toEqual(expect.objectContaining({
-      action: 'users.update',
-      entity_type: 'users',
-      actor_id: 'actor',
-      created_at: {
-        gte: new Date('2027-01-01T00:00:00.000Z'),
-        lte: new Date('2027-01-03T00:00:00.000Z'),
-      },
-      OR: [
-        { created_at: { lt: new Date('2027-01-02T00:00:00.000Z') } },
-        {
-          created_at: new Date('2027-01-02T00:00:00.000Z'),
-          id: { lt: 'z' },
+    expect(args.where).toEqual(
+      expect.objectContaining({
+        action: 'users.update',
+        entity_type: 'users',
+        actor_id: 'actor',
+        created_at: {
+          gte: new Date('2027-01-01T00:00:00.000Z'),
+          lte: new Date('2027-01-03T00:00:00.000Z'),
         },
-      ],
-    }));
+        OR: [
+          { created_at: { lt: new Date('2027-01-02T00:00:00.000Z') } },
+          {
+            created_at: new Date('2027-01-02T00:00:00.000Z'),
+            id: { lt: 'z' },
+          },
+        ],
+      }),
+    );
     expect(args.select).not.toHaveProperty('before_json');
     expect(args.select).not.toHaveProperty('after_json');
   });
@@ -129,9 +139,9 @@ describe('AuditService', () => {
   });
 
   it('rejects malformed cursors', async () => {
-    await expect(service.findAll({ cursor: 'bad-cursor' })).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    await expect(
+      service.findAll({ cursor: 'bad-cursor' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('does not emit a next cursor when the last row has no timestamp', async () => {
@@ -140,6 +150,7 @@ describe('AuditService', () => {
       { id: 'b', created_at: null },
     ]);
     const result = await service.findAll({ limit: 1 });
+
     expect(result.hasMore).toBe(true);
     expect(result.nextCursor).toBeNull();
   });
