@@ -1,7 +1,7 @@
-# ONLINE_SCHOOL — ROADMAP v1.2
+# ONLINE_SCHOOL — ROADMAP v1.3
 
 **التاريخ:** 2027-01-01
-**الإصدار:** 1.2 (محدّث)
+**الإصدار:** 1.3 (محدّث)
 **المؤلف:** Architecture Lead (DeepSeek) + You
 **الحالة:** معتمد
 
@@ -24,7 +24,7 @@
 | المرحلة | الحالة |
 |---|---|
 | Phase 0: Foundation | ✅ مكتمل |
-| Phase 1: Core Backend | 🟡 قيد التنفيذ (6/9 Issues مكتملة) |
+| Phase 1: Core Backend | 🟡 قيد التنفيذ (7/9 Issues مكتملة) |
 | Phase 2: Academic Management | ⏳ |
 | Phase 3: Learning System | ⏳ |
 | Phase 4: Live Classroom | ⏳ |
@@ -62,7 +62,7 @@
 
 **الهدف:** NestJS + Prisma + Auth + Users + RBAC + Tenants + RLS + Audit + Health.
 
-### Issues (9):
+### Issues (9 + Issue #16):
 
 | # | Issue | الحالة | PR |
 |---|---|---|---|
@@ -400,7 +400,7 @@
 | المرحلة | المدة | المخرجات الرئيسية | الحالة |
 |---|---|---|---|
 | Phase 0 | أسبوع 1 | Foundation | ✅ |
-| Phase 1 | أسبوع 2-4 | Core Backend (NestJS + Prisma + Auth + Users + RBAC + Tenants) | 🟡 (6/9) |
+| Phase 1 | أسبوع 2-4 | Core Backend (NestJS + Prisma + Auth + Users + RBAC + Tenants + RLS) | 🟡 (7/9) |
 | Phase 2 | أسبوع 5-7 | Academic Management | ⏳ |
 | Phase 3 | أسبوع 8-10 | Learning System | ⏳ |
 | Phase 4 | أسبوع 11-13 | Live Classroom | ⏳ |
@@ -454,7 +454,7 @@
 | ADR | القرار | التأثير |
 |---|---|---|
 | ADR-002 | Prisma 7 + SQL Migrations | ✅ مطبق (Issue #2) |
-| ADR-008 | RLS + FORCE RLS (7 جداول) | Issue #7 |
+| ADR-008 | RLS + FORCE RLS (7 جداول) + fail-closed | ✅ مطبق (Issue #7) |
 | ADR-011 | JWT + 2FA + OAuth | ✅ مطبق (Issue #3) |
 | ADR-017 | Web للجميع + Flutter للطالب/المعلم/ولي الأمر | Phase 7 |
 | ADR-026 | Prisma 7 Driver Adapter + process.env fallback + moduleFormat=cjs | ✅ مطبق (Issue #2) |
@@ -478,4 +478,4 @@
 
 ---
 
-**نهاية ROADMAP v1.2**
+**نهاية ROADMAP v1.3**
