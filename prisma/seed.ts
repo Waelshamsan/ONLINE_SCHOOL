@@ -38,6 +38,7 @@ const permissions = [
   { code: 'users.edit', module: 'users', description: 'تعديل المستخدمين' },
   { code: 'users.delete', module: 'users', description: 'حذف المستخدمين' },
   { code: 'users.suspend', module: 'users', description: 'تعليق الحسابات' },
+  { code: 'audit.view', module: 'audit', description: 'عرض سجل التدقيق' },
   {
     code: 'academic.manage',
     module: 'academic',
@@ -184,7 +185,8 @@ const rolePermissionCodes: Record<string, string[]> = {
     'permissions.view',
     'permissions.create',
     'permissions.edit',
-    'permissions.delete',
+    'permissions.delete',,
+    'audit.view'
   ],
   admin: [
     'users.view',
@@ -219,7 +221,8 @@ const rolePermissionCodes: Record<string, string[]> = {
     'permissions.view',
     'permissions.create',
     'permissions.edit',
-    'permissions.delete',
+    'permissions.delete',,
+    'audit.view'
   ],
   branch_admin: [
     'users.view',
@@ -243,7 +246,8 @@ const rolePermissionCodes: Record<string, string[]> = {
     'exams.grade',
     'questions.view',
     'questions.review',
-    'reports.view',
+    'reports.view',,
+    'audit.view'
   ],
   student: [],
   guardian: [],
@@ -314,4 +318,5 @@ main()
   })
   .finally(async () => {
     await prisma.$disconnect();
-  });
+  });,
+    'audit.view'
