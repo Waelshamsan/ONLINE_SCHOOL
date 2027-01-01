@@ -5,6 +5,6 @@ describe('AuthModule', () => {
     const metadata = Reflect.getMetadata('controllers', AuthModule);
     const providers = Reflect.getMetadata('providers', AuthModule) as unknown[];
     expect(metadata).toHaveLength(2);
-    expect(providers).toHaveLength(7);
+    expect(providers).toHaveLength(9);
   });
 });

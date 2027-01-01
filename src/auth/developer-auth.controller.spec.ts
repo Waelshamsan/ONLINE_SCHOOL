@@ -6,11 +6,7 @@ describe('DeveloperAuthController', () => {
   let auth: jest.Mocked<
     Pick<
       DeveloperAuthService,
-      | 'login'
-      | 'refresh'
-      | 'logout'
-      | 'setupTwoFactor'
-      | 'verifyTwoFactor'
+      'login' | 'refresh' | 'logout' | 'setupTwoFactor' | 'verifyTwoFactor'
     >
   >;
 
@@ -61,11 +57,9 @@ describe('DeveloperAuthController', () => {
         request as never,
       ),
     ).resolves.toEqual({ enabled: true, accessToken: 'access' });
-    expect(auth.verifyTwoFactor).toHaveBeenCalledWith(
-      'd1',
-      '123456',
-      true,
-      { ip: '127.0.0.1', userAgent: 'jest' },
-    );
+    expect(auth.verifyTwoFactor).toHaveBeenCalledWith('d1', '123456', true, {
+      ip: '127.0.0.1',
+      userAgent: 'jest',
+    });
   });
 });
