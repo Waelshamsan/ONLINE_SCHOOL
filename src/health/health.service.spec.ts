@@ -114,6 +114,18 @@ describe('HealthService', () => {
     expect(result.checks.disk.status).toBe('ok');
   });
 
+  it('marks memory down if the heap indicator throws', async () => {
+    memoryHealthIndicator.checkHeap.mockRejectedValue(
+      new Error('memory unavailable'),
+    );
+
+    const result = await service.check();
+
+    expect(result.status).toBe('error');
+    expect(result.checks.memory.status).toBe('error');
+    expect(healthIndicatorService.check).toHaveBeenCalledWith('memory');
+  });
+
   it('converts missing or invalid metric values to zero', async () => {
     healthCheckService.check.mockRejectedValue(
       new ServiceUnavailableException({

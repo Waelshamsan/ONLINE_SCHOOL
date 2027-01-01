@@ -3,9 +3,11 @@ import { Reflector } from '@nestjs/core';
 import { JwtAuthGuard } from './jwt-auth.guard';
 
 describe('JwtAuthGuard', () => {
+  const handler = function handler() {};
+  const controller = class TestController {};
   const context = {
-    getHandler: () => function handler() {},
-    getClass: () => class TestController {},
+    getHandler: () => handler,
+    getClass: () => controller,
   } as unknown as ExecutionContext;
 
   it('allows a handler marked with @Public without invoking Passport', () => {
@@ -16,8 +18,8 @@ describe('JwtAuthGuard', () => {
 
     expect(guard.canActivate(context)).toBe(true);
     expect(reflector.getAllAndOverride).toHaveBeenCalledWith('isPublic', [
-      context.getHandler(),
-      context.getClass(),
+      handler,
+      controller,
     ]);
   });
 
