@@ -8,10 +8,8 @@ import {
 import { Reflector } from '@nestjs/core';
 import { Observable, tap } from 'rxjs';
 import { AuditService } from './audit.service';
-import {
-  AUDIT_METADATA_KEY,
-  AuditMetadata,
-} from './decorators/audit.decorator';
+import { AUDIT_METADATA_KEY } from './decorators/audit.decorator';
+import type { AuditMetadata } from './decorators/audit.decorator';
 
 interface AuditRequest {
   method: string;
@@ -37,7 +35,7 @@ export class AuditInterceptor implements NestInterceptor {
     const request = context.switchToHttp().getRequest<AuditRequest>();
     if (
       !['POST', 'PATCH', 'PUT', 'DELETE'].includes(
-        request.method?.toUpperCase(),
+        request.method.toUpperCase(),
       )
     ) {
       return next.handle();
@@ -57,6 +55,9 @@ export class AuditInterceptor implements NestInterceptor {
             : undefined;
         const entityId = request.params?.id ?? responseId;
         const userAgent = request.headers['user-agent'];
+        const normalizedUserAgent = Array.isArray(userAgent)
+          ? userAgent.join(', ')
+          : userAgent ?? null;
 
         void this.audit
           .log({
@@ -65,9 +66,7 @@ export class AuditInterceptor implements NestInterceptor {
             entity_type: metadata.entity,
             entity_id: typeof entityId === 'string' ? entityId : null,
             ip_address: request.ip ?? null,
-            user_agent: Array.isArray(userAgent)
-              ? userAgent.join(', ')
-              : (userAgent ?? null),
+            user_agent: normalizedUserAgent,
           })
           .catch((error: unknown) => {
             this.logger.error(
