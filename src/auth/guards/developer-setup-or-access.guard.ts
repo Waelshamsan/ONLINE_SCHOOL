@@ -56,8 +56,13 @@ export class DeveloperSetupOrAccessGuard extends AuthGuard('jwt') {
       const developer = await this.central.developers.findUnique({
         where: { id: payload.sub },
       });
-      if (!developer || developer.status !== 'active')
+      if (
+        !developer ||
+        developer.status !== 'active' ||
+        developer.two_factor_enabled
+      ) {
         throw new UnauthorizedException('Developer account is unavailable');
+      }
       request.user = {
         id: developer.id,
         role: 'developer',

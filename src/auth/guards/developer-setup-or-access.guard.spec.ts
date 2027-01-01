@@ -48,6 +48,22 @@ describe('DeveloperSetupOrAccessGuard', () => {
     });
   });
 
+  it('rejects a setup token after developer 2FA has been enabled', async () => {
+    jwt.verifyAsync.mockResolvedValue({
+      sub: 'd1',
+      scope: 'developer_2fa_setup',
+    });
+    central.developers.findUnique.mockResolvedValue({
+      id: 'd1',
+      email: 'dev@example.com',
+      status: 'active',
+      two_factor_enabled: true,
+    });
+    await expect(guard.canActivate(context())).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+  });
+
   it('rejects developer setup tokens carrying school_id', async () => {
     jwt.verifyAsync.mockResolvedValue({
       sub: 'd1',

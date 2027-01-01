@@ -55,7 +55,8 @@ export class SetupOrAccessGuard extends AuthGuard('jwt') {
         !user ||
         user.deleted_at ||
         user.status !== 'active' ||
-        user.is_suspended
+        user.is_suspended ||
+        user.two_factor_enabled
       ) {
         throw new UnauthorizedException('Account is unavailable');
       }

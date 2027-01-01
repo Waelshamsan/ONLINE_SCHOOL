@@ -61,6 +61,25 @@ describe('SetupOrAccessGuard', () => {
     );
   });
 
+  it('rejects a setup token after school 2FA has been enabled', async () => {
+    connections.getClient.mockResolvedValue({
+      users: {
+        findUnique: jest.fn().mockResolvedValue({
+          ...user,
+          two_factor_enabled: true,
+        }),
+      },
+    });
+    jwt.verifyAsync.mockResolvedValue({
+      sub: 'u1',
+      scope: '2fa_setup',
+      school_id: 'school-1',
+    });
+    await expect(guard.canActivate(context())).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+  });
+
   it('rejects an unavailable school user', async () => {
     jwt.verifyAsync.mockResolvedValue({
       sub: 'u1',
