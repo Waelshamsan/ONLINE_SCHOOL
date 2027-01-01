@@ -9,6 +9,7 @@ import { RbacModule } from './rbac/rbac.module';
 import { TenantsModule } from './tenants/tenants.module';
 import { DatabaseModule } from './database/database.module';
 import { AuditModule } from './audit/audit.module';
+import { HealthModule } from './health/health.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { AuditModule } from './audit/audit.module';
     TenantsModule,
     DatabaseModule,
     AuditModule,
+    HealthModule,
   ],
   controllers: [AppController],
   providers: [AppService],
