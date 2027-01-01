@@ -23,6 +23,7 @@ import { CreateRoleDto } from './dto/create-role.dto';
 import { SetRolePermissionsDto } from './dto/set-role-permissions.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
 import { RolesService } from './roles.service';
+import { Audit } from '../../audit/decorators/audit.decorator';
 
 @ApiTags('roles')
 @ApiBearerAuth()
@@ -47,6 +48,7 @@ export class RolesController {
   }
 
   @Put(':id/permissions')
+  @Audit({ action: 'roles.permissions.update', entity: 'roles' })
   @Permissions('roles.edit')
   @ApiOperation({ summary: 'Replace permissions assigned to a role' })
   setPermissions(
@@ -64,6 +66,7 @@ export class RolesController {
   }
 
   @Post()
+  @Audit({ action: 'roles.create', entity: 'roles' })
   @Permissions('roles.create')
   @ApiOperation({ summary: 'Create a custom role' })
   create(@Body() dto: CreateRoleDto) {
@@ -71,6 +74,7 @@ export class RolesController {
   }
 
   @Patch(':id')
+  @Audit({ action: 'roles.update', entity: 'roles' })
   @Permissions('roles.edit')
   @ApiOperation({ summary: 'Update role names; role code is immutable' })
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateRoleDto) {
@@ -78,6 +82,7 @@ export class RolesController {
   }
 
   @Delete(':id')
+  @Audit({ action: 'roles.delete', entity: 'roles' })
   @Permissions('roles.delete')
   @ApiOperation({ summary: 'Delete a custom role' })
   remove(@Param('id', ParseUUIDPipe) id: string) {
