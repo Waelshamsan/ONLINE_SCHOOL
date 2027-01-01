@@ -18,7 +18,7 @@ export class RLSService {
     branchId: string,
   ): Promise<void> {
     this.validateBranchId(branchId);
-    // UUID validation makes this interpolation safe; PostgreSQL SET does not accept bind parameters.
+    // PostgreSQL SET cannot bind parameters; UUID validation makes interpolation safe.
     await tx.$executeRawUnsafe(
       `SET LOCAL app.current_branch = '${branchId}'`,
     );
