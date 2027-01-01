@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { AddressInfo } from 'node:net';
+import type { AddressInfo } from 'node:net';
 import { DatabaseModule } from '../src/database/database.module';
 import { JwtAuthGuard } from '../src/auth/guards/jwt-auth.guard';
 import { HealthModule } from '../src/health/health.module';
