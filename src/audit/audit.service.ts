@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface CreateAuditLogInput {
@@ -64,7 +64,7 @@ export class AuditService {
           Number.isNaN(Date.parse(cursor.created_at))
         ) throw new Error();
       } catch {
-        throw new (await import('@nestjs/common')).BadRequestException(
+        throw new BadRequestException(
           'Invalid audit pagination cursor',
         );
       }
