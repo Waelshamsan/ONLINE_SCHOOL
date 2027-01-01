@@ -28,6 +28,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { Permissions } from './decorators/permissions.decorator';
 import { PermissionsGuard } from './guards/permissions.guard';
 import { UsersService } from './users.service';
+import { Audit } from '../audit/decorators/audit.decorator';
 @ApiTags('users')
 @ApiBearerAuth()
 @Controller('users')
@@ -47,6 +48,7 @@ export class UsersController {
     return this.users.findOne(u.id);
   }
   @Patch('me')
+  @Audit({ action: 'users.profile.update', entity: 'users' })
   @ApiOperation({ summary: 'Update current user profile' })
   updateMe(@CurrentUser() u: AuthenticatedUser, @Body() dto: UpdateMeDto) {
     return this.users.updateMe(u.id, dto);
@@ -59,12 +61,14 @@ export class UsersController {
     return this.users.findOne(id);
   }
   @Post()
+  @Audit({ action: 'users.create', entity: 'users' })
   @Permissions('users.create')
   @ApiOperation({ summary: 'Create a school user' })
   create(@Body() dto: CreateUserDto) {
     return this.users.create(dto);
   }
   @Patch(':id')
+  @Audit({ action: 'users.update', entity: 'users' })
   @Permissions('users.edit')
   @ApiOperation({ summary: 'Update a user' })
   async update(
@@ -79,6 +83,7 @@ export class UsersController {
     return this.users.update(id, dto);
   }
   @Delete(':id')
+  @Audit({ action: 'users.delete', entity: 'users' })
   @Permissions('users.delete')
   @ApiOperation({ summary: 'Soft-delete a user' })
   remove(@Param('id', ParseUUIDPipe) id: string) {
