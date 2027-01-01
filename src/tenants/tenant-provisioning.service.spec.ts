@@ -39,6 +39,8 @@ describe('TenantProvisioningService', () => {
   };
 
   beforeEach(() => {
+    (Client as unknown as jest.Mock).mockClear();
+    (PrismaClient as unknown as jest.Mock).mockClear();
     query = jest.fn().mockResolvedValue({ rowCount: 0, rows: [] });
     (Client as unknown as jest.Mock).mockImplementation(() => ({
       connect: jest.fn().mockResolvedValue(undefined),
