@@ -3,6 +3,7 @@ jest.mock('../generated/central/client', () => ({
   PrismaClient: jest.fn().mockImplementation(() => ({
     $connect: jest.fn().mockResolvedValue(undefined),
     $disconnect: jest.fn().mockResolvedValue(undefined),
+    $connect: jest.fn().mockResolvedValue(undefined),
   })),
 }));
 
