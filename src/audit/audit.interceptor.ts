@@ -28,15 +28,10 @@ export class AuditInterceptor implements NestInterceptor {
     private readonly audit: AuditService,
   ) {}
 
-  intercept(
-    context: ExecutionContext,
-    next: CallHandler,
-  ): Observable<unknown> {
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const request = context.switchToHttp().getRequest<AuditRequest>();
     if (
-      !['POST', 'PATCH', 'PUT', 'DELETE'].includes(
-        request.method.toUpperCase(),
-      )
+      !['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method.toUpperCase())
     ) {
       return next.handle();
     }
@@ -57,7 +52,7 @@ export class AuditInterceptor implements NestInterceptor {
         const userAgent = request.headers['user-agent'];
         const normalizedUserAgent = Array.isArray(userAgent)
           ? userAgent.join(', ')
-          : userAgent ?? null;
+          : (userAgent ?? null);
 
         void this.audit
           .log({
