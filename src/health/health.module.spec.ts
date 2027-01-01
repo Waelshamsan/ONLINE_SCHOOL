@@ -11,11 +11,16 @@ describe('HealthModule', () => {
       'controllers',
       HealthModule,
     ) as unknown[];
-    const providers = Reflect.getMetadata('providers', HealthModule) as unknown[];
+    const providers = Reflect.getMetadata(
+      'providers',
+      HealthModule,
+    ) as unknown[];
 
     expect(imports).toContain(TerminusModule);
     expect(controllers).toContain(HealthController);
     expect(providers).toContain(HealthService);
-    expect(Reflect.getMetadata(GLOBAL_MODULE_METADATA, HealthModule)).toBe(true);
+    expect(
+      Reflect.getMetadata(GLOBAL_MODULE_METADATA, HealthModule),
+    ).toBe(true);
   });
 });
