@@ -13,6 +13,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AuthGuard } from '@nestjs/passport';
 import { AuthService } from './auth.service';
+import { Audit } from '../audit/decorators/audit.decorator';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { LogoutDto } from './dto/logout.dto';
@@ -30,6 +31,7 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Post('login')
+  @Audit({ action: 'auth.login', entity: 'users' })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login with email, password and optional TOTP' })
   login(@Body() dto: LoginDto, @Req() request: Request) {
@@ -47,12 +49,14 @@ export class AuthController {
   }
 
   @Post('logout')
+  @Audit({ action: 'auth.logout', entity: 'users' })
   @HttpCode(HttpStatus.OK)
   logout(@Body() dto: LogoutDto) {
     return this.auth.logout(dto.refreshToken);
   }
 
   @Post('2fa/setup')
+  @Audit({ action: 'auth.2fa.setup', entity: 'users' })
   @UseGuards(SetupOrAccessGuard)
   @ApiBearerAuth()
   setup(@CurrentUser() user: AuthenticatedUser) {
@@ -60,6 +64,7 @@ export class AuthController {
   }
 
   @Post('2fa/verify')
+  @Audit({ action: 'auth.2fa.verify', entity: 'users' })
   @UseGuards(SetupOrAccessGuard)
   @ApiBearerAuth()
   verify(
