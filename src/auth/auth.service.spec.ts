@@ -85,7 +85,11 @@ describe('AuthService', () => {
     jwt = {
       signAsync: jest.fn((_payload: unknown, options: { expiresIn?: string }) =>
         Promise.resolve(
-          options.expiresIn === '15m' ? 'access.jwt' : 'refresh.jwt',
+          options.expiresIn === '15m'
+            ? 'access.jwt'
+            : options.expiresIn === '10m'
+              ? 'setup.jwt'
+              : 'refresh.jwt',
         ),
       ),
       decode: jest
@@ -188,18 +192,32 @@ describe('AuthService', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('requires mandatory-role 2FA enrollment', async () => {
+  it('issues a tenant-scoped setup token for an admin without 2FA', async () => {
     prisma.users.findUnique.mockResolvedValue(localUser({ role: 'admin' }));
     await expect(
       service.login(
-        {
-          email: 'a@b.com',
-          password: 'password123',
-          twoFactorCode: '123456',
-        },
-        {},
+        { email: 'a@b.com', password: 'password123' },
+        { tenant: { school_id: 'school-1', db_name: 'school_one' } },
       ),
-    ).rejects.toThrow('TWO_FACTOR_ENROLLMENT_REQUIRED');
+    ).resolves.toEqual({
+      requires2faSetup: true,
+      setupToken: 'setup.jwt',
+    });
+    expect(jwt.signAsync).toHaveBeenCalledWith(
+      { sub: 'u1', scope: '2fa_setup', school_id: 'school-1' },
+      expect.objectContaining({
+        secret: 'test-jwt-secret',
+        expiresIn: '10m',
+      }),
+    );
+    expect(prisma.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects mandatory-role enrollment when tenant identity is missing', async () => {
+    prisma.users.findUnique.mockResolvedValue(localUser({ role: 'admin' }));
+    await expect(
+      service.login({ email: 'a@b.com', password: 'password123' }, {}),
+    ).rejects.toThrow('School identity is missing');
   });
 
   it('rejects enabled 2FA when no encrypted secret is configured', async () => {
@@ -373,6 +391,7 @@ describe('AuthService', () => {
     const result = await service.setupTwoFactor('u1');
     expect(result.secret).toBeTruthy();
     expect(result.qrCodeDataUrl).toMatch(/^data:image/);
+    expect(result.otpauthUri).toContain('otpauth://totp/');
     const stored = prisma.users.update.mock.calls[0][0].data.totp_secret;
     expect(stored.split('.')).toHaveLength(3);
     expect(prisma.users.update).toHaveBeenCalledWith(
@@ -419,6 +438,25 @@ describe('AuthService', () => {
         }),
       }),
     );
+  });
+
+  it('issues access and refresh tokens after setup-token verification', async () => {
+    const secret = authenticator.generateSecret();
+    prisma.users.findUnique.mockResolvedValue(
+      localUser({ role: 'admin', totp_secret: encryptedSecret(secret) }),
+    );
+    const result = await service.verifyTwoFactor(
+      'u1',
+      authenticator.generate(secret),
+      'school-1',
+      true,
+    );
+    expect(result).toMatchObject({
+      enabled: true,
+      accessToken: 'access.jwt',
+      refreshToken: 'refresh.jwt',
+    });
+    expect(prisma.sessions.create).toHaveBeenCalled();
   });
 
   it('rejects me for a missing or deleted account', async () => {

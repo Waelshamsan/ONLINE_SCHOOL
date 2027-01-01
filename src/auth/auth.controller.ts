@@ -18,6 +18,7 @@ import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { LogoutDto } from './dto/logout.dto';
 import { TwoFactorVerifyDto } from './dto/two-factor-verify.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { SetupOrAccessGuard } from './guards/setup-or-access.guard';
 import {
   CurrentUser,
   AuthenticatedUser,
