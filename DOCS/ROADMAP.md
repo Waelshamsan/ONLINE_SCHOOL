@@ -1,7 +1,7 @@
-# ONLINE_SCHOOL — ROADMAP v1.3
+# ONLINE_SCHOOL — ROADMAP v1.4
 
 **التاريخ:** 2027-01-01
-**الإصدار:** 1.3 (محدّث)
+**الإصدار:** 1.4 (محدّث)
 **المؤلف:** Architecture Lead (DeepSeek) + You
 **الحالة:** معتمد
 
@@ -24,7 +24,7 @@
 | المرحلة | الحالة |
 |---|---|
 | Phase 0: Foundation | ✅ مكتمل |
-| Phase 1: Core Backend | 🟡 قيد التنفيذ (7/9 Issues مكتملة) |
+| Phase 1: Core Backend | 🟡 قيد التنفيذ (8/9 Issues مكتملة) |
 | Phase 2: Academic Management | ⏳ |
 | Phase 3: Learning System | ⏳ |
 | Phase 4: Live Classroom | ⏳ |
@@ -73,7 +73,7 @@
 | 5 | rbac | ✅ مكتمل | PR #14 |
 | 6 | tenants-module | ✅ مكتمل | PR #15 |
 | 7 | database-module (RLS) | ✅ مكتمل | PR #17 |
-| 16 | 2fa-enrollment-flow | ⏳ | — |
+| 16 | 2fa-enrollment-flow | ✅ مكتمل | PR #18 |
 | 8 | audit-module | ⏳ | — |
 | 9 | health-module | ⏳ | — |
 
@@ -94,14 +94,15 @@
 - CI (GitHub Actions): format + lint + test + build.
 
 **معايير القبول:**
-- [x] Issues #1-#7 مكتملة + PRs مدموجة.
-- [ ] Issues #16, #8, #9 مكتملة.
-- [x] CI ينجح (حتى Issue #7).
+- [x] Issues #1-#7 + #16 مكتملة + PRs مدموجة.
+- [ ] Issues #8, #9 مكتملة.
+- [x] CI ينجح (حتى Issue #16).
 - [x] اختبار RLS: بدون `app.current_branch` → 0 صفوف (fail-closed).
 - [x] تسجيل الدخول + 2FA + OAuth يعمل.
+- [x] 2FA Enrollment Flow (School + Developer) — Issue #16.
 - [x] إنشاء مدرسة جديدة + Provisioning يعمل (Issue #6).
 
-**ملاحظات معمارية (من Issue #2-#7):**
+**ملاحظات معمارية (من Issue #2-#7, #16):**
 - ADR-026: Prisma 7 Driver Adapter (`@prisma/adapter-pg`) + `process.env` fallback + `moduleFormat = cjs`.
 - ADR-027: AuthModule — Apple OAuth POST + 2FA Mandatory Roles + `@arendajaelu/nestjs-passport-apple`.
 - ADR-028: Tenant-aware Refresh JWT + Central Developer Sessions + Provisioning.
@@ -120,7 +121,16 @@
 - **ADR-008 محدّث:** `missing_ok=true` + fail-closed.
 - **`prisma?` معامل ثالث** — فصل المسؤوليات (`RLSService` لا يعتمد على `ConnectionManager`).
 - **Provisioning (Issue #6):** يجب تحديثه ليطبّق migrations (أو السياسات) — Issue لاحق.
-- **2FA للمدير الأعلى:** Provisioning ينشئ Top Admin بدون 2FA — يحتاج مسار Enrollment أولي (Issue #16).
+- **2FA Enrollment Flow (Issue #16):**
+  - `AuthService.login()` — 3 حالات (requires2faSetup + setupToken مع `school_id` / requires2fa / access+refresh).
+  - `DeveloperAuthService.login()` — 2 حالات (requires2faSetup + setupToken بدون `school_id` / requires2fa).
+  - `setupToken` (School) — `{ sub: user_id, scope: '2fa_setup', school_id, exp (10m) }`.
+  - `setupToken` (Developer) — `{ sub: developer_id, scope: 'developer_2fa_setup', exp (10m) }`.
+  - `SetupOrAccessGuard` + `DeveloperSetupOrAccessGuard` — guardين منفصلين.
+  - `JwtStrategy` المشتركة — ترفض `scope: '2fa_setup'` و `'developer_2fa_setup'`.
+  - لا `DeveloperJwtStrategy` (غير موجود).
+  - `POST /auth/2fa/setup` + `verify` (School) + `POST /auth/developer/2fa/setup` + `verify` (Developer).
+  - TOTP AES-256-GCM + منع إعادة استخدام setupToken.
 
 ---
 
@@ -400,7 +410,7 @@
 | المرحلة | المدة | المخرجات الرئيسية | الحالة |
 |---|---|---|---|
 | Phase 0 | أسبوع 1 | Foundation | ✅ |
-| Phase 1 | أسبوع 2-4 | Core Backend (NestJS + Prisma + Auth + Users + RBAC + Tenants + RLS) | 🟡 (7/9) |
+| Phase 1 | أسبوع 2-4 | Core Backend (NestJS + Prisma + Auth + Users + RBAC + Tenants + RLS + 2FA Enrollment) | 🟡 (8/9) |
 | Phase 2 | أسبوع 5-7 | Academic Management | ⏳ |
 | Phase 3 | أسبوع 8-10 | Learning System | ⏳ |
 | Phase 4 | أسبوع 11-13 | Live Classroom | ⏳ |
@@ -478,4 +488,4 @@
 
 ---
 
-**نهاية ROADMAP v1.3**
+**نهاية ROADMAP v1.4**
