@@ -6,7 +6,10 @@ describe('AuditController', () => {
     const audit = { findAll: jest.fn().mockResolvedValue({ data: [] }) };
     const controller = new AuditController(audit as unknown as AuditService);
     const query = { action: 'users.create', limit: 10 };
-    await expect(controller.findAll(query as never)).resolves.toEqual({ data: [] });
+
+    await expect(controller.findAll(query as never)).resolves.toEqual({
+      data: [],
+    });
     expect(audit.findAll).toHaveBeenCalledWith(query);
   });
 });
