@@ -6,7 +6,11 @@ describe('DeveloperAuthController', () => {
   let auth: jest.Mocked<
     Pick<
       DeveloperAuthService,
-      'login' | 'refresh' | 'logout' | 'setupTwoFactor' | 'verifyTwoFactor'
+      | 'login'
+      | 'refresh'
+      | 'logout'
+      | 'setupTwoFactor'
+      | 'verifyTwoFactor'
     >
   >;
 

@@ -1,9 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import {
-  BadRequestException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import * as argon2 from 'argon2';
 import { authenticator } from 'otplib';
@@ -216,7 +213,7 @@ describe('DeveloperAuthService', () => {
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it('enables developer 2FA and issues tokens after setup-token verification', async () => {
+  it('issues tokens after developer setup verification', async () => {
     const secret = authenticator.generateSecret();
     central.developers.findUnique.mockResolvedValue({
       id: 'd1',

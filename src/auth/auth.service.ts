@@ -322,7 +322,11 @@ export class AuthService {
     const user = await db.users.findUnique({ where: { id: userId } });
     if (!user) throw new UnauthorizedException();
     const secret = authenticator.generateSecret();
-    const otpauthUri = authenticator.keyuri(user.email, 'ONLINE SCHOOL', secret);
+    const otpauthUri = authenticator.keyuri(
+      user.email,
+      'ONLINE SCHOOL',
+      secret,
+    );
     await db.users.update({
       where: { id: userId },
       data: {
