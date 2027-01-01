@@ -35,9 +35,14 @@ export class AuditInterceptor implements NestInterceptor {
     next: CallHandler,
   ): Observable<unknown> {
     const request = context.switchToHttp().getRequest<AuditRequest>();
-    if (!['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method?.toUpperCase())) {
+    if (
+      !['POST', 'PATCH', 'PUT', 'DELETE'].includes(
+        request.method?.toUpperCase(),
+      )
+    ) {
       return next.handle();
     }
+
     const metadata = this.reflector.getAllAndOverride<AuditMetadata>(
       AUDIT_METADATA_KEY,
       [context.getHandler(), context.getClass()],
@@ -52,6 +57,7 @@ export class AuditInterceptor implements NestInterceptor {
             : undefined;
         const entityId = request.params?.id ?? responseId;
         const userAgent = request.headers['user-agent'];
+
         void this.audit
           .log({
             actor_id: request.user?.sub ?? request.user?.id ?? null,
@@ -64,7 +70,10 @@ export class AuditInterceptor implements NestInterceptor {
               : (userAgent ?? null),
           })
           .catch((error: unknown) => {
-            this.logger.error('Failed to persist audit log', error);
+            this.logger.error(
+              'Failed to persist audit log',
+              error instanceof Error ? error.stack : String(error),
+            );
           });
       }),
     );
