@@ -3,10 +3,8 @@ export interface TenantContext {
   db_name: string;
 }
 
-declare global {
-  namespace Express {
-    interface Request {
-      tenant?: TenantContext;
-    }
+declare module 'express-serve-static-core' {
+  interface Request {
+    tenant?: TenantContext;
   }
 }
