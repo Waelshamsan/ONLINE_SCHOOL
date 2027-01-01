@@ -1,7 +1,7 @@
-# ONLINE_SCHOOL — ROADMAP v1.1
+# ONLINE_SCHOOL — ROADMAP v1.2
 
-**التاريخ:** 2026-12-30
-**الإصدار:** 1.1 (محدّث)
+**التاريخ:** 2027-01-01
+**الإصدار:** 1.2 (محدّث)
 **المؤلف:** Architecture Lead (DeepSeek) + You
 **الحالة:** معتمد
 
@@ -24,7 +24,7 @@
 | المرحلة | الحالة |
 |---|---|
 | Phase 0: Foundation | ✅ مكتمل |
-| Phase 1: Core Backend | 🟡 قيد التنفيذ (5/9 Issues مكتملة) |
+| Phase 1: Core Backend | 🟡 قيد التنفيذ (6/9 Issues مكتملة) |
 | Phase 2: Academic Management | ⏳ |
 | Phase 3: Learning System | ⏳ |
 | Phase 4: Live Classroom | ⏳ |
@@ -40,11 +40,11 @@
 **المدة:** أسبوع 1.
 
 **المخرجات:**
-- Architecture v1.0 (DOCS/architecture.md).
-- Scenario v2.0 (DOCS/scenario.md).
-- ADR v1.1 (DOCS/adr.md — 27 قراراً: ADR-001 → ADR-027).
-- ERD Summary (DOCS/erd.md).
-- Seed Data (DOCS/seed.md).
+- Architecture v1.0 (`DOCS/architecture.md`).
+- Scenario v2.0 (`DOCS/scenario.md`).
+- ADR v1.0 → ADR-028 (`DOCS/adr.md` — 28 قراراً).
+- ERD Summary (`DOCS/erd.md`).
+- Seed Data (`DOCS/seed.md`).
 - قاعدة البيانات (203 جدولاً + 6 مركزية + Seed).
 - GitHub Repository (Public).
 - 9 Issues للمرحلة 1.
@@ -71,7 +71,7 @@
 | 3 | auth-module | ✅ مكتمل | PR #12 |
 | 4 | users-module | ✅ مكتمل | PR #13 |
 | 5 | rbac | ✅ مكتمل | PR #14 |
-| 6 | tenants-module | ⏳ | — |
+| 6 | tenants-module | ✅ مكتمل | PR #15 |
 | 7 | database-module (RLS) | ⏳ | — |
 | 8 | audit-module | ⏳ | — |
 | 9 | health-module | ⏳ | — |
@@ -81,8 +81,8 @@
 - Prisma + PostgreSQL متصل.
 - Auth (JWT + 2FA + OAuth — Google/Apple).
 - Users + Roles + Permissions (RBAC).
-- Multi-Tenant (TenantMiddleware + Provisioning).
-- RLS (pp.current_branch في Transaction).
+- Multi-Tenant (TenantMiddleware + Provisioning + ConnectionManager + CentralPrismaService).
+- RLS (`app.current_branch` في Transaction).
 - Audit Logs.
 - Health Checks.
 
@@ -93,20 +93,28 @@
 - CI (GitHub Actions): format + lint + test + build.
 
 **معايير القبول:**
-- [x] Issues #1-#5 مكتملة + PRs مدموجة.
-- [ ] Issues #6-#9 مكتملة.
-- [ ] CI ينجح.
-- [ ] اختبار RLS: بدون pp.current_branch → 0 صفوف.
-- [ ] تسجيل الدخول + 2FA + OAuth يعمل.
-- [ ] إنشاء مدرسة جديدة + Provisioning يعمل.
+- [x] Issues #1-#6 مكتملة + PRs مدموجة.
+- [ ] Issues #7-#9 مكتملة.
+- [x] CI ينجح (حتى Issue #6).
+- [ ] اختبار RLS: بدون `app.current_branch` → 0 صفوف.
+- [x] تسجيل الدخول + 2FA + OAuth يعمل.
+- [x] إنشاء مدرسة جديدة + Provisioning يعمل (Issue #6).
 
-**ملاحظات معمارية (من Issue #2-#5):**
-- ADR-026: Prisma 7 Driver Adapter (@prisma/adapter-pg) + process.env fallback + moduleFormat = cjs.
-- ADR-027: AuthModule — Apple OAuth POST + 2FA Mandatory Roles + @arendajaelu/nestjs-passport-apple.
-- PermissionsGuard (Issue #4) + @Permissions — يُستخدم في RBAC (Issue #5).
-- prisma/seed.ts (Issue #5) — أدوار + صلاحيات + ربط (idempotent).
-- 8 صلاحيات جديدة (oles.*, permissions.*).
-- 95 ربطاً في ole_permissions (73 قديم + 22 جديد).
+**ملاحظات معمارية (من Issue #2-#6):**
+- ADR-026: Prisma 7 Driver Adapter (`@prisma/adapter-pg`) + `process.env` fallback + `moduleFormat = cjs`.
+- ADR-027: AuthModule — Apple OAuth POST + 2FA Mandatory Roles + `@arendajaelu/nestjs-passport-apple`.
+- ADR-028: Tenant-aware Refresh JWT + Central Developer Sessions + Provisioning.
+- `PermissionsGuard` (Issue #4) + `@Permissions` — يُستخدم في RBAC (Issue #5).
+- `prisma/seed.ts` (Issue #5) — أدوار + صلاحيات + ربط (idempotent).
+- 8 صلاحيات جديدة (`roles.*`, `permissions.*`).
+- 95 ربطاً في `role_permissions` (73 قديم + 22 جديد).
+- `schema.central.prisma` (7 جداول — 6 + `developer_sessions`).
+- `CentralPrismaService` + `ConnectionManager` (LRU cache 50).
+- `TenantMiddleware` (subdomain production + `X-Tenant-Code` dev).
+- `TenantProvisioningService` (idempotent + rollback + mid-failure).
+- `DeveloperAuthService` (endpoint مستقل + `developer_sessions`).
+- `src/generated/` في `.gitignore` (لا يُرفع).
+- 2FA للمدير الأعلى: Provisioning ينشئ Top Admin بدون 2FA (لأن `AuthService` يفرض 2FA على `admin`) — يحتاج مسار Enrollment أولي (Issue #7 أو منفصل).
 
 ---
 
@@ -386,7 +394,7 @@
 | المرحلة | المدة | المخرجات الرئيسية | الحالة |
 |---|---|---|---|
 | Phase 0 | أسبوع 1 | Foundation | ✅ |
-| Phase 1 | أسبوع 2-4 | Core Backend (NestJS + Prisma + Auth + Users + RBAC) | 🟡 (5/9) |
+| Phase 1 | أسبوع 2-4 | Core Backend (NestJS + Prisma + Auth + Users + RBAC + Tenants) | 🟡 (6/9) |
 | Phase 2 | أسبوع 5-7 | Academic Management | ⏳ |
 | Phase 3 | أسبوع 8-10 | Learning System | ⏳ |
 | Phase 4 | أسبوع 11-13 | Live Classroom | ⏳ |
@@ -439,27 +447,29 @@
 
 | ADR | القرار | التأثير |
 |---|---|---|
-| ADR-002 | Prisma 7 + SQL Migrations | ✅ مطبق |
+| ADR-002 | Prisma 7 + SQL Migrations | ✅ مطبق (Issue #2) |
 | ADR-008 | RLS + FORCE RLS (7 جداول) | Issue #7 |
 | ADR-011 | JWT + 2FA + OAuth | ✅ مطبق (Issue #3) |
 | ADR-017 | Web للجميع + Flutter للطالب/المعلم/ولي الأمر | Phase 7 |
 | ADR-026 | Prisma 7 Driver Adapter + process.env fallback + moduleFormat=cjs | ✅ مطبق (Issue #2) |
 | ADR-027 | AuthModule — Apple POST + 2FA roles + passport-apple replacement | ✅ مطبق (Issue #3) |
+| ADR-028 | Tenant-aware Refresh JWT + Central Developer Sessions + Provisioning | ✅ مطبق (Issue #6) |
 
-**ملاحظة Electron:** ADR-017 لا يذكر Desktop. Electron (Phase 8، Issue #73) **مؤجل بعد PWA**. عند تنفيذه، يحتاج ADR-028.
+**ملاحظة Electron:** ADR-017 لا يذكر Desktop. Electron (Phase 8، Issue #73) **مؤجل بعد PWA**. عند تنفيذه، يحتاج ADR-029.
 
 ---
 
 ## ملاحظات عامة
 
-- Issues 10-77 **مقترحة** — تُنشأ عند بداية كل مرحلة (بعد انتهاء المرحلة السابقة).
+- Issues 10-77 **مقترحة** — تُنشأ عند بداية كل مرحلة.
 - كل Issue يجب أن يتبع معايير القبول + الاختبارات + CI.
-- .env لا يُرفع.
-- package-lock.json يُرفع.
+- `.env` لا يُرفع.
+- `package-lock.json` يُرفع.
+- `src/generated/` لا يُرفع (في `.gitignore`).
 - RLS + FORCE RLS على 7 جداول.
 - Database-per-Tenant.
 - 20,000 مسجل (2,000–3,000 متزامن).
 
 ---
 
-**نهاية ROADMAP v1.1**
+**نهاية ROADMAP v1.2**
