@@ -268,5 +268,16 @@
   - db_password يشفّر AES-256-GCM قبل التخزين في db_password_encrypted، ولا يظهر ciphertext في API responses.
 - **النتائج:** يمكن توجيه school refresh/logout إلى قاعدة المدرسة الصحيحة، وإدارة جلسات المطور مركزياً، مع حماية قاعدة بيانات موجودة مسبقاً من rollback غير المقصود. CI والاختبارات المحلية مطلوبة قبل تحويل PR إلى Ready.
 
+## ADR-029: Developer PermissionsGuard Bypass + Audit Logs School Context
+- **التاريخ:** 2027-01-02
+- **الحالة:** معتمد
+- **السياق:** `developer` — هويته في `school_central_db` (وليس `school_db`). `PermissionsGuard` (Issue #4) يبحث عن الصلاحيات في `user_roles` داخل `school_db` — `developer` ليس في `user_roles` → لا يستطيع الوصول إلى `/audit-logs` (حتى مع `audit.view` في Seed). `developer` — JWT `school_id: null` (Issue #6).
+- **القرار:**
+  - `PermissionsGuard` — `if (user.role === 'developer') return true;` (تجاوز — `developer` مدير كل المدارس — قبل قراءة `user_roles`).
+  - `GET /audit-logs` — `@Permissions('audit.view')` — `admin`/`IT_supervisor`/`integrity_officer` (في `school_db` — `user_roles`) — يمرون.
+  - `developer` — `return true` (تجاوز) — **لكن** `developer` يجب أن يمرّر `school_id` (subdomain production / `X-Tenant-Code` dev — `TenantMiddleware` — Issue #6) — ليعرف أي `school_db` — ثم `audit_logs` (`school_db`).
+  - `developer` — بدون `school_id` — `GET /audit-logs` — `audit_logs_central` (المركزي — Issue #6) — `GET /audit-logs/central` — **مؤجل** (Issue لاحق).
+- **النتائج:** `developer` يصل إلى `/audit-logs` (مع `school_id` صحيح). `admin`/`IT_supervisor`/`integrity_officer` — عبر `@Permissions('audit.view')`. `audit_logs_central` — مؤجل.
+
 ---
-**نهاية ADR — 28 قراراً معمارياً معتمداً.**
+**نهاية ADR — 29 قراراً معمارياً معتمداً.**
