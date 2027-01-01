@@ -1,10 +1,18 @@
+jest.mock('qrcode', () => ({
+  __esModule: true,
+  default: {
+    toDataURL: jest
+      .fn()
+      .mockResolvedValue('data:image/png;base64,mocked-qr-code'),
+  },
+}));
+
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import * as argon2 from 'argon2';
 import { authenticator } from 'otplib';
-import QRCode from 'qrcode';
 import { DeveloperAuthService } from './developer-auth.service';
 import { CentralPrismaService } from '../central/central-prisma.service';
 

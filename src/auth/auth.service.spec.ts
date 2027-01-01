@@ -254,6 +254,9 @@ describe('AuthService', () => {
       },
       { ip: '127.0.0.1', userAgent: 'jest' },
     );
+    if (!('accessToken' in result) || !('refreshToken' in result)) {
+      throw new Error('Expected login to return access and refresh tokens');
+    }
     expect(result.accessToken).toBe('access.jwt');
     expect(result.refreshToken).toBe('refresh.jwt');
     expect(prisma.users.update).toHaveBeenCalled();
