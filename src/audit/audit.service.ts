@@ -53,6 +53,7 @@ export class AuditService {
         ...(query.to_date ? { lte: new Date(query.to_date) } : {}),
       };
     }
+
     if (query.cursor) {
       let cursor: { id: string; created_at: string };
       try {
@@ -63,12 +64,13 @@ export class AuditService {
           typeof cursor.id !== 'string' ||
           typeof cursor.created_at !== 'string' ||
           Number.isNaN(Date.parse(cursor.created_at))
-        ) throw new Error();
+        ) {
+          throw new Error();
+        }
       } catch {
-        throw new BadRequestException(
-          'Invalid audit pagination cursor',
-        );
+        throw new BadRequestException('Invalid audit pagination cursor');
       }
+
       const date = new Date(cursor.created_at);
       const operator = order === 'asc' ? 'gt' : 'lt';
       where.OR = [
@@ -96,6 +98,7 @@ export class AuditService {
     const hasMore = rows.length > limit;
     const data = hasMore ? rows.slice(0, limit) : rows;
     const last = data[data.length - 1];
+
     return {
       data,
       hasMore,
