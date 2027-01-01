@@ -72,7 +72,8 @@
 | 4 | users-module | ✅ مكتمل | PR #13 |
 | 5 | rbac | ✅ مكتمل | PR #14 |
 | 6 | tenants-module | ✅ مكتمل | PR #15 |
-| 7 | database-module (RLS) | ⏳ | — |
+| 7 | database-module (RLS) | ✅ مكتمل | PR #17 |
+| 16 | 2fa-enrollment-flow | ⏳ | — |
 | 8 | audit-module | ⏳ | — |
 | 9 | health-module | ⏳ | — |
 
@@ -82,7 +83,7 @@
 - Auth (JWT + 2FA + OAuth — Google/Apple).
 - Users + Roles + Permissions (RBAC).
 - Multi-Tenant (TenantMiddleware + Provisioning + ConnectionManager + CentralPrismaService).
-- RLS (`app.current_branch` في Transaction).
+- RLS (`app.current_branch` في Transaction — fail-closed).
 - Audit Logs.
 - Health Checks.
 
@@ -93,14 +94,14 @@
 - CI (GitHub Actions): format + lint + test + build.
 
 **معايير القبول:**
-- [x] Issues #1-#6 مكتملة + PRs مدموجة.
-- [ ] Issues #7-#9 مكتملة.
-- [x] CI ينجح (حتى Issue #6).
-- [ ] اختبار RLS: بدون `app.current_branch` → 0 صفوف.
+- [x] Issues #1-#7 مكتملة + PRs مدموجة.
+- [ ] Issues #16, #8, #9 مكتملة.
+- [x] CI ينجح (حتى Issue #7).
+- [x] اختبار RLS: بدون `app.current_branch` → 0 صفوف (fail-closed).
 - [x] تسجيل الدخول + 2FA + OAuth يعمل.
 - [x] إنشاء مدرسة جديدة + Provisioning يعمل (Issue #6).
 
-**ملاحظات معمارية (من Issue #2-#6):**
+**ملاحظات معمارية (من Issue #2-#7):**
 - ADR-026: Prisma 7 Driver Adapter (`@prisma/adapter-pg`) + `process.env` fallback + `moduleFormat = cjs`.
 - ADR-027: AuthModule — Apple OAuth POST + 2FA Mandatory Roles + `@arendajaelu/nestjs-passport-apple`.
 - ADR-028: Tenant-aware Refresh JWT + Central Developer Sessions + Provisioning.
@@ -114,7 +115,12 @@
 - `TenantProvisioningService` (idempotent + rollback + mid-failure).
 - `DeveloperAuthService` (endpoint مستقل + `developer_sessions`).
 - `src/generated/` في `.gitignore` (لا يُرفع).
-- 2FA للمدير الأعلى: Provisioning ينشئ Top Admin بدون 2FA (لأن `AuthService` يفرض 2FA على `admin`) — يحتاج مسار Enrollment أولي (Issue #7 أو منفصل).
+- **RLSService (Issue #7):** `withRLS(branchId, callback, prisma?)` + `setCurrentBranch(tx, branchId)` + `TransactionService` + `DatabaseHealthCheck` + `DatabaseModule` (`@Global()`).
+- **RLS Policies (Issue #7):** 14 سياسة (`current_setting('app.current_branch', true)::uuid` — fail-closed) + Migration SQL (`ALTER POLICY`).
+- **ADR-008 محدّث:** `missing_ok=true` + fail-closed.
+- **`prisma?` معامل ثالث** — فصل المسؤوليات (`RLSService` لا يعتمد على `ConnectionManager`).
+- **Provisioning (Issue #6):** يجب تحديثه ليطبّق migrations (أو السياسات) — Issue لاحق.
+- **2FA للمدير الأعلى:** Provisioning ينشئ Top Admin بدون 2FA — يحتاج مسار Enrollment أولي (Issue #16).
 
 ---
 
