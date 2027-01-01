@@ -19,21 +19,33 @@ export class TenantsService {
 
   private encryptPassword(value: string): string {
     const raw = this.config.getOrThrow<string>('TENANT_DB_PASSWORD_KEY');
-    const key = /^[a-f0-9]{64}$/i.test(raw) ? Buffer.from(raw, 'hex') : Buffer.from(raw, 'base64');
-    if (key.length !== 32) throw new Error('TENANT_DB_PASSWORD_KEY must encode exactly 32 bytes');
+    const key = /^[a-f0-9]{64}$/i.test(raw)
+      ? Buffer.from(raw, 'hex')
+      : Buffer.from(raw, 'base64');
+    if (key.length !== 32)
+      throw new Error('TENANT_DB_PASSWORD_KEY must encode exactly 32 bytes');
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', key, iv);
-    const encrypted = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
-    return [iv, cipher.getAuthTag(), encrypted].map((part) => part.toString('base64url')).join('.');
+    const encrypted = Buffer.concat([
+      cipher.update(value, 'utf8'),
+      cipher.final(),
+    ]);
+    return [iv, cipher.getAuthTag(), encrypted]
+      .map((part) => part.toString('base64url'))
+      .join('.');
   }
 
-  private sanitize<T extends { db_password_encrypted: string | null }>(school: T) {
+  private sanitize<T extends { db_password_encrypted: string | null }>(
+    school: T,
+  ) {
     const { db_password_encrypted: _encrypted, ...safe } = school;
     return safe;
   }
 
   async findAll() {
-    const schools = await this.central.schools.findMany({ orderBy: { created_at: 'desc' } });
+    const schools = await this.central.schools.findMany({
+      orderBy: { created_at: 'desc' },
+    });
     return schools.map((school) => this.sanitize(school));
   }
 
@@ -44,7 +56,13 @@ export class TenantsService {
   }
 
   async create(input: CreateTenantDto) {
-    const { db_password, top_admin_email, top_admin_full_name, top_admin_password, ...schoolInput } = input;
+    const {
+      db_password,
+      top_admin_email,
+      top_admin_full_name,
+      top_admin_password,
+      ...schoolInput
+    } = input;
     const school = await this.central.schools.create({
       data: {
         ...schoolInput,
@@ -62,14 +80,20 @@ export class TenantsService {
 
   async update(id: string, input: UpdateTenantDto) {
     await this.findOne(id);
-    const school = await this.central.schools.update({ where: { id }, data: input });
+    const school = await this.central.schools.update({
+      where: { id },
+      data: input,
+    });
     await this.connections.invalidate(id);
     return this.sanitize(school);
   }
 
   async remove(id: string) {
     await this.findOne(id);
-    const school = await this.central.schools.update({ where: { id }, data: { status: 'deleted' } });
+    const school = await this.central.schools.update({
+      where: { id },
+      data: { status: 'deleted' },
+    });
     await this.connections.invalidate(id);
     return this.sanitize(school);
   }

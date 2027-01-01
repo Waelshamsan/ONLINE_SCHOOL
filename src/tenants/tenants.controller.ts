@@ -1,4 +1,13 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -17,20 +26,32 @@ export class TenantsController {
   constructor(private readonly tenants: TenantsService) {}
 
   @Get()
-  findAll() { return this.tenants.findAll(); }
+  findAll() {
+    return this.tenants.findAll();
+  }
 
   @Get(':id')
-  findOne(@Param('id') id: string) { return this.tenants.findOne(id); }
+  findOne(@Param('id') id: string) {
+    return this.tenants.findOne(id);
+  }
 
   @Post()
-  create(@Body() body: CreateTenantDto) { return this.tenants.create(body); }
+  create(@Body() body: CreateTenantDto) {
+    return this.tenants.create(body);
+  }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() body: UpdateTenantDto) { return this.tenants.update(id, body); }
+  update(@Param('id') id: string, @Body() body: UpdateTenantDto) {
+    return this.tenants.update(id, body);
+  }
 
   @Delete(':id')
-  remove(@Param('id') id: string) { return this.tenants.remove(id); }
+  remove(@Param('id') id: string) {
+    return this.tenants.remove(id);
+  }
 
   @Post(':id/provision')
-  provision(@Param('id') id: string, @Body() body: ProvisionTenantDto) { return this.tenants.provision(id, body); }
+  provision(@Param('id') id: string, @Body() body: ProvisionTenantDto) {
+    return this.tenants.provision(id, body);
+  }
 }

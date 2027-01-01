@@ -1,4 +1,11 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { DeveloperAuthService } from './developer-auth.service';
@@ -15,13 +22,19 @@ export class DeveloperAuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Developer login' })
   login(@Body() dto: DeveloperLoginDto, @Req() request: Request) {
-    return this.auth.login(dto, { ip: request.ip, userAgent: request.headers['user-agent'] });
+    return this.auth.login(dto, {
+      ip: request.ip,
+      userAgent: request.headers['user-agent'],
+    });
   }
 
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   refresh(@Body() dto: RefreshTokenDto, @Req() request: Request) {
-    return this.auth.refresh(dto.refreshToken, { ip: request.ip, userAgent: request.headers['user-agent'] });
+    return this.auth.refresh(dto.refreshToken, {
+      ip: request.ip,
+      userAgent: request.headers['user-agent'],
+    });
   }
 
   @Post('logout')

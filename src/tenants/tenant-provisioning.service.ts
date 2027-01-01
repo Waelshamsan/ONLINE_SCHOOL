@@ -27,13 +27,24 @@ export class TenantProvisioningService {
 
   private decrypt(value: string): string {
     const [ivText, tagText, dataText] = value.split('.');
-    if (!ivText || !tagText || !dataText) throw new Error('Invalid encrypted tenant password');
+    if (!ivText || !tagText || !dataText)
+      throw new Error('Invalid encrypted tenant password');
     const raw = this.config.getOrThrow<string>('TENANT_DB_PASSWORD_KEY');
-    const key = /^[a-f0-9]{64}$/i.test(raw) ? Buffer.from(raw, 'hex') : Buffer.from(raw, 'base64');
-    if (key.length !== 32) throw new Error('TENANT_DB_PASSWORD_KEY must encode exactly 32 bytes');
-    const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(ivText, 'base64url'));
+    const key = /^[a-f0-9]{64}$/i.test(raw)
+      ? Buffer.from(raw, 'hex')
+      : Buffer.from(raw, 'base64');
+    if (key.length !== 32)
+      throw new Error('TENANT_DB_PASSWORD_KEY must encode exactly 32 bytes');
+    const decipher = createDecipheriv(
+      'aes-256-gcm',
+      key,
+      Buffer.from(ivText, 'base64url'),
+    );
     decipher.setAuthTag(Buffer.from(tagText, 'base64url'));
-    return Buffer.concat([decipher.update(Buffer.from(dataText, 'base64url')), decipher.final()]).toString('utf8');
+    return Buffer.concat([
+      decipher.update(Buffer.from(dataText, 'base64url')),
+      decipher.final(),
+    ]).toString('utf8');
   }
 
   private runPrismaCommand(args: string[], tenantUrl: string): Promise<void> {
@@ -58,20 +69,31 @@ export class TenantProvisioningService {
     });
   }
 
-  private async runTopAdmin(db: PrismaClient, schoolId: string, admin: TopAdminInput): Promise<void> {
+  private async runTopAdmin(
+    db: PrismaClient,
+    schoolId: string,
+    admin: TopAdminInput,
+  ): Promise<void> {
     const saved = await this.central.school_admins.findFirst({
       where: { school_id: schoolId },
       orderBy: { created_at: 'asc' },
     });
     const email = admin.email?.toLowerCase() ?? saved?.email;
     const fullName = admin.fullName ?? saved?.full_name;
-    if (!email || !fullName) throw new Error('Top administrator details are required for first provisioning');
+    if (!email || !fullName)
+      throw new Error(
+        'Top administrator details are required for first provisioning',
+      );
 
     const existing = await db.users.findUnique({ where: { email } });
     if (!existing && !admin.password) {
-      throw new Error('Top administrator password is required when the tenant database has no administrator');
+      throw new Error(
+        'Top administrator password is required when the tenant database has no administrator',
+      );
     }
-    const passwordHash = admin.password ? await argon2.hash(admin.password, { type: argon2.argon2id }) : undefined;
+    const passwordHash = admin.password
+      ? await argon2.hash(admin.password, { type: argon2.argon2id })
+      : undefined;
     const user = await db.users.upsert({
       where: { email },
       create: {
@@ -92,7 +114,10 @@ export class TenantProvisioningService {
       },
       select: { id: true, email: true, full_name: true },
     });
-    const role = await db.roles.findUnique({ where: { code: 'admin' }, select: { id: true } });
+    const role = await db.roles.findUnique({
+      where: { code: 'admin' },
+      select: { id: true },
+    });
     if (!role) throw new Error('Admin role is missing after RBAC seed');
     await db.user_roles.upsert({
       where: { user_id_role_id: { user_id: user.id, role_id: role.id } },
@@ -103,19 +128,36 @@ export class TenantProvisioningService {
     if (saved) {
       await this.central.school_admins.update({
         where: { id: saved.id },
-        data: { user_id: user.id, email: user.email, full_name: user.full_name, status: 'active' },
+        data: {
+          user_id: user.id,
+          email: user.email,
+          full_name: user.full_name,
+          status: 'active',
+        },
       });
     } else {
       await this.central.school_admins.create({
-        data: { school_id: schoolId, user_id: user.id, email: user.email, full_name: user.full_name, status: 'active' },
+        data: {
+          school_id: schoolId,
+          user_id: user.id,
+          email: user.email,
+          full_name: user.full_name,
+          status: 'active',
+        },
       });
     }
   }
 
-  async provision(schoolId: string, admin: TopAdminInput = {}): Promise<{ success: true; schoolId: string }> {
-    const school = await this.central.schools.findUniqueOrThrow({ where: { id: schoolId } });
+  async provision(
+    schoolId: string,
+    admin: TopAdminInput = {},
+  ): Promise<{ success: true; schoolId: string }> {
+    const school = await this.central.schools.findUniqueOrThrow({
+      where: { id: schoolId },
+    });
     await this.connections.invalidate(schoolId);
-    if (!school.db_user || !school.db_password_encrypted) throw new Error('Tenant database credentials are incomplete');
+    if (!school.db_user || !school.db_password_encrypted)
+      throw new Error('Tenant database credentials are incomplete');
     const plainPassword = this.decrypt(school.db_password_encrypted);
     const adminUrl = this.config.getOrThrow<string>('CENTRAL_DATABASE_URL');
     const parsed = new URL(adminUrl);
@@ -130,24 +172,37 @@ export class TenantProvisioningService {
       await adminClient.connect();
       connected = true;
       stage = 'check-database';
-      const exists = await adminClient.query('SELECT 1 FROM pg_database WHERE datname = $1', [school.db_name]);
+      const exists = await adminClient.query(
+        'SELECT 1 FROM pg_database WHERE datname = $1',
+        [school.db_name],
+      );
       if (exists.rowCount === 0) {
         stage = 'create-database';
-        await adminClient.query(`CREATE DATABASE "${school.db_name.replace(/"/g, '""')}"`);
+        await adminClient.query(
+          `CREATE DATABASE "${school.db_name.replace(/"/g, '""')}"`,
+        );
         createdByAttempt = true;
       }
 
       const tenantUrl = `postgresql://${encodeURIComponent(school.db_user)}:${encodeURIComponent(plainPassword)}@${school.db_host ?? 'localhost'}:${school.db_port ?? 5432}/${encodeURIComponent(school.db_name)}?schema=public`;
       stage = 'schema-push';
       await this.runPrismaCommand(
-        ['prisma7', 'db', 'push', '--schema=prisma/schema.prisma', '--skip-generate'],
+        [
+          'prisma7',
+          'db',
+          'push',
+          '--schema=prisma/schema.prisma',
+          '--skip-generate',
+        ],
         tenantUrl,
       );
       stage = 'rbac-seed';
       await this.runPrismaCommand(['ts-node', 'prisma/seed.ts'], tenantUrl);
 
       stage = 'top-admin';
-      const tenant = new PrismaClient({ adapter: new PrismaPg({ connectionString: tenantUrl }) });
+      const tenant = new PrismaClient({
+        adapter: new PrismaPg({ connectionString: tenantUrl }),
+      });
       try {
         await tenant.$connect();
         await this.runTopAdmin(tenant, schoolId, admin);
@@ -156,28 +211,45 @@ export class TenantProvisioningService {
       }
 
       stage = 'activate-school';
-      await this.central.schools.update({ where: { id: schoolId }, data: { status: 'active' } });
+      await this.central.schools.update({
+        where: { id: schoolId },
+        data: { status: 'active' },
+      });
       await this.central.audit_logs_central.create({
-        data: { action: 'tenant.provisioned', entity_type: 'school', entity_id: schoolId },
+        data: {
+          action: 'tenant.provisioned',
+          entity_type: 'school',
+          entity_id: schoolId,
+        },
       });
       return { success: true, schoolId };
     } catch (error) {
       if (createdByAttempt && connected) {
         try {
-          await adminClient.query(`DROP DATABASE IF EXISTS "${school.db_name.replace(/"/g, '""')}" WITH (FORCE)`);
+          await adminClient.query(
+            `DROP DATABASE IF EXISTS "${school.db_name.replace(/"/g, '""')}" WITH (FORCE)`,
+          );
           rollbackSucceeded = true;
         } catch (rollbackError) {
           rollbackSucceeded = false;
           this.logger.error('Tenant database rollback failed', rollbackError);
         }
       }
-      await this.central.schools.update({ where: { id: schoolId }, data: { status: 'failed' } });
+      await this.central.schools.update({
+        where: { id: schoolId },
+        data: { status: 'failed' },
+      });
       await this.central.audit_logs_central.create({
         data: {
           action: 'tenant.provision_failed',
           entity_type: 'school',
           entity_id: schoolId,
-          details_json: { stage, errorType: error instanceof Error ? error.name : 'UnknownError', databaseCreatedByAttempt: createdByAttempt, rollbackSucceeded },
+          details_json: {
+            stage,
+            errorType: error instanceof Error ? error.name : 'UnknownError',
+            databaseCreatedByAttempt: createdByAttempt,
+            rollbackSucceeded,
+          },
         },
       });
       throw error;

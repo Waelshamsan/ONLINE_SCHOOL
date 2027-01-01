@@ -15,9 +15,22 @@ import { RolesGuard } from './guards/roles.guard';
 
 @Global()
 @Module({
-  imports: [ConfigModule, PassportModule, JwtModule.register({}), CentralPrismaModule],
+  imports: [
+    ConfigModule,
+    PassportModule,
+    JwtModule.register({}),
+    CentralPrismaModule,
+  ],
   controllers: [AuthController, DeveloperAuthController],
-  providers: [AuthService, DeveloperAuthService, JwtStrategy, GoogleStrategy, AppleOAuthStrategy, JwtAuthGuard, RolesGuard],
+  providers: [
+    AuthService,
+    DeveloperAuthService,
+    JwtStrategy,
+    GoogleStrategy,
+    AppleOAuthStrategy,
+    JwtAuthGuard,
+    RolesGuard,
+  ],
   exports: [AuthService, DeveloperAuthService, JwtAuthGuard, RolesGuard],
 })
 export class AuthModule {}

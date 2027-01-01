@@ -84,10 +84,18 @@ describe('AuthService', () => {
     };
     jwt = {
       signAsync: jest.fn((_payload: unknown, options: { expiresIn?: string }) =>
-        Promise.resolve(options.expiresIn === '15m' ? 'access.jwt' : 'refresh.jwt'),
+        Promise.resolve(
+          options.expiresIn === '15m' ? 'access.jwt' : 'refresh.jwt',
+        ),
       ),
-      decode: jest.fn().mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 7 * 86400 }),
-      verifyAsync: jest.fn().mockResolvedValue({ sub: 'u1', school_id: 'school-1', jti: 'test-jti' }),
+      decode: jest
+        .fn()
+        .mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 7 * 86400 }),
+      verifyAsync: jest.fn().mockResolvedValue({
+        sub: 'u1',
+        school_id: 'school-1',
+        jti: 'test-jti',
+      }),
     };
     config = {
       getOrThrow: jest.fn(
@@ -128,8 +136,15 @@ describe('AuthService', () => {
     );
     expect(jwt.signAsync).toHaveBeenNthCalledWith(
       2,
-      expect.objectContaining({ sub: 'u1', school_id: 'school-1', jti: expect.any(String) }),
-      expect.objectContaining({ secret: 'test-refresh-secret', expiresIn: '7d' }),
+      expect.objectContaining({
+        sub: 'u1',
+        school_id: 'school-1',
+        jti: expect.any(String),
+      }),
+      expect.objectContaining({
+        secret: 'test-refresh-secret',
+        expiresIn: '7d',
+      }),
     );
     expect(connections.getClient).toHaveBeenCalledWith('school-1');
   });

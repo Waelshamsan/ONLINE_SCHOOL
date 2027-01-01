@@ -1,4 +1,8 @@
-import { Injectable, OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Injectable,
+  OnModuleDestroy,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { createDecipheriv } from 'node:crypto';
@@ -17,18 +21,36 @@ export class ConnectionManager implements OnModuleDestroy {
 
   private decrypt(value: string): string {
     const [ivText, tagText, dataText] = value.split('.');
-    if (!ivText || !tagText || !dataText) throw new Error('Invalid encrypted tenant password');
+    if (!ivText || !tagText || !dataText)
+      throw new Error('Invalid encrypted tenant password');
     const raw = this.config.getOrThrow<string>('TENANT_DB_PASSWORD_KEY');
-    const key = /^[a-f0-9]{64}$/i.test(raw) ? Buffer.from(raw, 'hex') : Buffer.from(raw, 'base64');
-    if (key.length !== 32) throw new Error('TENANT_DB_PASSWORD_KEY must encode 32 bytes');
-    const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(ivText, 'base64url'));
+    const key = /^[a-f0-9]{64}$/i.test(raw)
+      ? Buffer.from(raw, 'hex')
+      : Buffer.from(raw, 'base64');
+    if (key.length !== 32)
+      throw new Error('TENANT_DB_PASSWORD_KEY must encode 32 bytes');
+    const decipher = createDecipheriv(
+      'aes-256-gcm',
+      key,
+      Buffer.from(ivText, 'base64url'),
+    );
     decipher.setAuthTag(Buffer.from(tagText, 'base64url'));
-    return Buffer.concat([decipher.update(Buffer.from(dataText, 'base64url')), decipher.final()]).toString('utf8');
+    return Buffer.concat([
+      decipher.update(Buffer.from(dataText, 'base64url')),
+      decipher.final(),
+    ]).toString('utf8');
   }
 
   async getClient(schoolId: string): Promise<PrismaClient> {
-    const school = await this.central.schools.findUnique({ where: { id: schoolId } });
-    if (!school || school.status !== 'active' || !school.db_user || !school.db_password_encrypted) {
+    const school = await this.central.schools.findUnique({
+      where: { id: schoolId },
+    });
+    if (
+      !school ||
+      school.status !== 'active' ||
+      !school.db_user ||
+      !school.db_password_encrypted
+    ) {
       await this.invalidate(schoolId);
       throw new ServiceUnavailableException('Tenant database is unavailable');
     }
@@ -41,7 +63,9 @@ export class ConnectionManager implements OnModuleDestroy {
     }
     const password = this.decrypt(school.db_password_encrypted);
     const connectionString = `postgresql://${encodeURIComponent(school.db_user)}:${encodeURIComponent(password)}@${school.db_host ?? 'localhost'}:${school.db_port ?? 5432}/${encodeURIComponent(school.db_name)}?schema=public`;
-    const client = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+    const client = new PrismaClient({
+      adapter: new PrismaPg({ connectionString }),
+    });
     try {
       await client.$connect();
     } catch (error) {
@@ -51,7 +75,8 @@ export class ConnectionManager implements OnModuleDestroy {
 
     this.clients.set(schoolId, client);
     if (this.clients.size > this.maxClients) {
-      const oldest = this.clients.entries().next().value as [string, PrismaClient] | undefined;
+      const oldest = this.clients.entries().next().value as
+        [string, PrismaClient] | undefined;
       if (oldest) {
         this.clients.delete(oldest[0]);
         await oldest[1].$disconnect();
@@ -68,7 +93,9 @@ export class ConnectionManager implements OnModuleDestroy {
   }
 
   async onModuleDestroy(): Promise<void> {
-    await Promise.all([...this.clients.values()].map((client) => client.$disconnect()));
+    await Promise.all(
+      [...this.clients.values()].map((client) => client.$disconnect()),
+    );
     this.clients.clear();
   }
 }

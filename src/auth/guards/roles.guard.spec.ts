@@ -16,9 +16,10 @@ describe('RolesGuard', () => {
   const controller = class {};
 
   function context(user?: { id: string; role?: string; school_id?: string }) {
-    const requestUser = user && user.role !== 'developer'
-      ? { ...user, school_id: user.school_id ?? 'school-1' }
-      : user;
+    const requestUser =
+      user && user.role !== 'developer'
+        ? { ...user, school_id: user.school_id ?? 'school-1' }
+        : user;
     return {
       getHandler: () => handler,
       getClass: () => controller,
@@ -103,8 +104,13 @@ describe('RolesGuard', () => {
     reflector.getAllAndOverride.mockImplementation((key) =>
       key === REQUIRED_ROLES ? ['developer'] : [],
     );
-    central.developers.findUnique.mockResolvedValue({ id: 'd1', status: 'active' });
-    await expect(guard.canActivate(context({ id: 'd1', role: 'developer' }))).resolves.toBe(true);
+    central.developers.findUnique.mockResolvedValue({
+      id: 'd1',
+      status: 'active',
+    });
+    await expect(
+      guard.canActivate(context({ id: 'd1', role: 'developer' })),
+    ).resolves.toBe(true);
     expect(prisma.user_roles.findMany).not.toHaveBeenCalled();
   });
 
@@ -112,8 +118,12 @@ describe('RolesGuard', () => {
     reflector.getAllAndOverride.mockImplementation((key) =>
       key === REQUIRED_ROLES ? ['developer'] : [],
     );
-    central.developers.findUnique.mockResolvedValue({ id: 'd1', status: 'disabled' });
-    await expect(guard.canActivate(context({ id: 'd1', role: 'developer' }))).resolves.toBe(false);
+    central.developers.findUnique.mockResolvedValue({
+      id: 'd1',
+      status: 'disabled',
+    });
+    await expect(
+      guard.canActivate(context({ id: 'd1', role: 'developer' })),
+    ).resolves.toBe(false);
   });
 });
-

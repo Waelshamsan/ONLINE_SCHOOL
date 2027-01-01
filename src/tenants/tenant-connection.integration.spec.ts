@@ -2,15 +2,21 @@ import { ConfigService } from '@nestjs/config';
 import { CentralPrismaService } from '../central/central-prisma.service';
 import { ConnectionManager } from './connection-manager.service';
 
-const integration = process.env.RUN_TENANT_INTEGRATION === 'true' ? describe : describe.skip;
+const integration =
+  process.env.RUN_TENANT_INTEGRATION === 'true' ? describe : describe.skip;
 
 integration('Tenant database integration', () => {
   let central: CentralPrismaService | undefined;
   let manager: ConnectionManager | undefined;
 
   beforeAll(async () => {
-    if (!process.env.CENTRAL_DATABASE_URL || !process.env.TENANT_DB_PASSWORD_KEY) {
-      throw new Error('CENTRAL_DATABASE_URL and TENANT_DB_PASSWORD_KEY are required');
+    if (
+      !process.env.CENTRAL_DATABASE_URL ||
+      !process.env.TENANT_DB_PASSWORD_KEY
+    ) {
+      throw new Error(
+        'CENTRAL_DATABASE_URL and TENANT_DB_PASSWORD_KEY are required',
+      );
     }
     if (!process.env.TENANT_INTEGRATION_SCHOOL_ID) {
       throw new Error('TENANT_INTEGRATION_SCHOOL_ID is required');
@@ -36,8 +42,12 @@ integration('Tenant database integration', () => {
     if (!manager || !process.env.TENANT_INTEGRATION_SCHOOL_ID) {
       throw new Error('Tenant integration dependencies were not initialized');
     }
-    const tenant = await manager.getClient(process.env.TENANT_INTEGRATION_SCHOOL_ID);
-    const rows = await tenant.$queryRaw<Array<{ value: number }>>`SELECT 1 AS value`;
+    const tenant = await manager.getClient(
+      process.env.TENANT_INTEGRATION_SCHOOL_ID,
+    );
+    const rows = await tenant.$queryRaw<
+      Array<{ value: number }>
+    >`SELECT 1 AS value`;
     expect(rows[0]?.value).toBe(1);
   });
 });
