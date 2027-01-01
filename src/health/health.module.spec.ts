@@ -13,6 +13,7 @@ describe('HealthModule', () => {
     expect(imports).toContain(TerminusModule);
     expect(controllers).toContain(HealthController);
     expect(providers).toContain(HealthService);
-    expect(Reflect.getMetadata(GLOBAL_MODULE_METADATA, HealthModule)).toBe(true);
+    const isGlobal = Reflect.getMetadata(GLOBAL_MODULE_METADATA, HealthModule);
+    expect(isGlobal).toBe(true);
   });
 });
