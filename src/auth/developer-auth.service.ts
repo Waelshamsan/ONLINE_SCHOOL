@@ -1,12 +1,20 @@
 import {
+  BadRequestException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { createDecipheriv, createHash, randomUUID } from 'node:crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+  randomUUID,
+} from 'node:crypto';
 import * as argon2 from 'argon2';
 import { authenticator } from 'otplib';
+import QRCode from 'qrcode';
 import { CentralPrismaService } from '../central/central-prisma.service';
 import { DeveloperLoginDto } from './dto/developer-login.dto';
 import { REFRESH_TOKEN_TTL_DAYS } from './constants/auth.constants';
@@ -39,6 +47,18 @@ export class DeveloperAuthService {
     if (key.length !== 32)
       throw new Error('TOTP_ENCRYPTION_KEY must encode exactly 32 bytes');
     return key;
+  }
+
+  private encryptSecret(secret: string): string {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', this.encryptionKey(), iv);
+    const encrypted = Buffer.concat([
+      cipher.update(secret, 'utf8'),
+      cipher.final(),
+    ]);
+    return [iv, cipher.getAuthTag(), encrypted]
+      .map((part) => part.toString('base64url'))
+      .join('.');
   }
 
   private decryptSecret(value: string): string {
@@ -116,9 +136,18 @@ export class DeveloperAuthService {
     ) {
       throw new UnauthorizedException('Invalid credentials');
     }
-    if (!developer.two_factor_enabled || !developer.totp_secret) {
-      throw new ForbiddenException('TWO_FACTOR_ENROLLMENT_REQUIRED');
+    if (!developer.two_factor_enabled) {
+      const setupToken = await this.jwt.signAsync(
+        { sub: developer.id, scope: 'developer_2fa_setup' },
+        {
+          secret: this.config.getOrThrow<string>('JWT_SECRET'),
+          expiresIn: '10m',
+        },
+      );
+      return { requires2faSetup: true, setupToken };
     }
+    if (!developer.totp_secret)
+      throw new UnauthorizedException('2FA is not configured');
     let valid = false;
     try {
       valid = authenticator.check(
@@ -193,6 +222,75 @@ export class DeveloperAuthService {
       { id: session.developers.id, email: session.developers.email },
       metadata,
     );
+  }
+
+  async setupTwoFactor(developerId: string) {
+    const developer = await this.central.developers.findUnique({
+      where: { id: developerId },
+    });
+    if (!developer || developer.status !== 'active')
+      throw new UnauthorizedException('Developer account is unavailable');
+    const secret = authenticator.generateSecret();
+    const otpauthUri = authenticator.keyuri(
+      developer.email,
+      'ONLINE SCHOOL Developer',
+      secret,
+    );
+    await this.central.developers.update({
+      where: { id: developerId },
+      data: {
+        totp_secret: this.encryptSecret(secret),
+        two_factor_enabled: false,
+      },
+    });
+    return {
+      secret,
+      otpauthUri,
+      qrCodeDataUrl: await QRCode.toDataURL(otpauthUri),
+    };
+  }
+
+  async verifyTwoFactor(
+    developerId: string,
+    code: string,
+    completeLogin = false,
+    metadata: { ip?: string; userAgent?: string } = {},
+  ) {
+    const developer = await this.central.developers.findUnique({
+      where: { id: developerId },
+    });
+    if (!developer || developer.status !== 'active')
+      throw new UnauthorizedException('Developer account is unavailable');
+    if (!developer.totp_secret)
+      throw new BadRequestException('Run 2FA setup first');
+    let valid = false;
+    try {
+      valid = authenticator.check(
+        code,
+        this.decryptSecret(developer.totp_secret),
+      );
+    } catch {
+      valid = false;
+    }
+    if (!valid) throw new UnauthorizedException('Invalid 2FA code');
+    const backupCodes = Array.from({ length: 10 }, () =>
+      randomBytes(6).toString('hex'),
+    );
+    await this.central.developers.update({
+      where: { id: developerId },
+      data: {
+        two_factor_enabled: true,
+        backup_codes: backupCodes.map((item) => this.hash(item)),
+        ...(completeLogin ? { last_login_at: new Date() } : {}),
+      },
+    });
+    const result = { enabled: true, backupCodes };
+    if (!completeLogin) return result;
+    const tokens = await this.issueTokens(
+      { id: developer.id, email: developer.email },
+      metadata,
+    );
+    return { ...result, ...tokens };
   }
 
   async logout(token: string): Promise<{ success: true }> {
