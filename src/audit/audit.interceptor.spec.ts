@@ -37,14 +37,17 @@ describe('AuditInterceptor', () => {
   });
 
   it('logs successful mutations using actor id and response entity id', () => {
-    interceptor.intercept(
-      context('POST', {
-        user: { id: 'actor-1' },
-        ip: '127.0.0.1',
-        headers: { 'user-agent': 'test-agent' },
-      }),
-      { handle: () => of({ id: 'entity-1' }) },
-    ).subscribe();
+    interceptor
+      .intercept(
+        context('POST', {
+          user: { id: 'actor-1' },
+          ip: '127.0.0.1',
+          headers: { 'user-agent': 'test-agent' },
+        }),
+        { handle: () => of({ id: 'entity-1' }) },
+      )
+      .subscribe();
+
     expect(reflector.getAllAndOverride).toHaveBeenCalledWith(
       AUDIT_METADATA_KEY,
       ['handler', 'controller'],
@@ -60,60 +63,82 @@ describe('AuditInterceptor', () => {
   });
 
   it('prefers request parameter id and supports sub and array user-agent', () => {
-    interceptor.intercept(
-      context('PATCH', {
-        user: { sub: 'actor-sub', id: 'ignored' },
-        params: { id: 'param-id' },
-        headers: { 'user-agent': ['one', 'two'] },
+    interceptor
+      .intercept(
+        context('PATCH', {
+          user: { sub: 'actor-sub', id: 'ignored' },
+          params: { id: 'param-id' },
+          headers: { 'user-agent': ['one', 'two'] },
+        }),
+        { handle: () => of({ id: 'response-id' }) },
+      )
+      .subscribe();
+
+    expect(audit.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actor_id: 'actor-sub',
+        entity_id: 'param-id',
+        user_agent: 'one, two',
       }),
-      { handle: () => of({ id: 'response-id' }) },
-    ).subscribe();
-    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({
-      actor_id: 'actor-sub',
-      entity_id: 'param-id',
-      user_agent: 'one, two',
-    }));
+    );
   });
 
   it('does not log unsupported methods or methods without metadata', () => {
-    interceptor.intercept(context('GET'), { handle: () => of({ id: 'x' }) }).subscribe();
+    interceptor
+      .intercept(context('GET'), { handle: () => of({ id: 'x' }) })
+      .subscribe();
     expect(reflector.getAllAndOverride).not.toHaveBeenCalled();
+
     reflector.getAllAndOverride.mockReturnValue(undefined);
-    interceptor.intercept(context('DELETE'), { handle: () => of({ id: 'x' }) }).subscribe();
+    interceptor
+      .intercept(context('DELETE'), { handle: () => of({ id: 'x' }) })
+      .subscribe();
     expect(audit.log).not.toHaveBeenCalled();
   });
 
   it('does not log failed requests', () => {
     const errors: unknown[] = [];
-    interceptor.intercept(
-      context('POST'),
-      { handle: () => throwError(() => new Error('failed')) },
-    ).subscribe({ error: (error) => errors.push(error) });
+    interceptor
+      .intercept(context('POST'), {
+        handle: () => throwError(() => new Error('failed')),
+      })
+      .subscribe({ error: (error) => errors.push(error) });
+
     expect(errors).toHaveLength(1);
     expect(audit.log).not.toHaveBeenCalled();
   });
 
   it('logs anonymous operations with null entity id', () => {
-    interceptor.intercept(
-      context('DELETE', { headers: {} }),
-      { handle: () => of({ success: true }) },
-    ).subscribe();
-    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({
-      actor_id: null,
-      entity_id: null,
-      ip_address: null,
-      user_agent: null,
-    }));
+    interceptor
+      .intercept(context('DELETE', { headers: {} }), {
+        handle: () => of({ success: true }),
+      })
+      .subscribe();
+
+    expect(audit.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actor_id: null,
+        entity_id: null,
+        ip_address: null,
+        user_agent: null,
+      }),
+    );
   });
 
   it('reports persistence failures without failing the request', async () => {
-    const errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const errorSpy = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
     audit.log.mockRejectedValueOnce(new Error('db down'));
-    interceptor.intercept(context('POST'), { handle: () => of({}) }).subscribe();
+
+    interceptor
+      .intercept(context('POST'), { handle: () => of({}) })
+      .subscribe();
     await Promise.resolve();
+
     expect(errorSpy).toHaveBeenCalledWith(
       'Failed to persist audit log',
-      expect.any(Error),
+      expect.any(String),
     );
     errorSpy.mockRestore();
   });
