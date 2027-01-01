@@ -1,15 +1,28 @@
-import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import {
+  CanActivate,
+  ExecutionContext,
+  Injectable,
+  Optional,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { PrismaService } from '../../prisma/prisma.service';
+import { CentralPrismaService } from '../../central/central-prisma.service';
+import { ConnectionManager } from '../../tenants/connection-manager.service';
 
 export const REQUIRED_ROLES = 'required_roles';
 export const REQUIRED_PERMISSIONS = 'required_permissions';
+
+interface GuardUser {
+  id: string;
+  role?: string;
+  school_id?: string;
+}
 
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    private readonly prisma: PrismaService,
+    @Optional() private readonly connections?: ConnectionManager,
+    @Optional() private readonly central?: CentralPrismaService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -25,17 +38,30 @@ export class RolesGuard implements CanActivate {
       ]) ?? [];
     if (!requiredRoles.length && !requiredPermissions.length) return true;
 
-    const request = context
-      .switchToHttp()
-      .getRequest<{ user?: { id: string } }>();
-    if (!request.user?.id) return false;
-    const memberships = await this.prisma.user_roles.findMany({
-      where: { user_id: request.user.id },
+    const request = context.switchToHttp().getRequest<{ user?: GuardUser }>();
+    const user = request.user;
+    if (!user?.id) return false;
+
+    if (user.role === 'developer') {
+      if (!this.central) return false;
+      const developer = await this.central.developers.findUnique({
+        where: { id: user.id },
+      });
+      return Boolean(
+        developer &&
+        developer.status === 'active' &&
+        (!requiredRoles.length || requiredRoles.includes('developer')) &&
+        requiredPermissions.length === 0,
+      );
+    }
+
+    if (!user.school_id || !this.connections) return false;
+    const db = await this.connections.getClient(user.school_id);
+    const memberships = await db.user_roles.findMany({
+      where: { user_id: user.id },
       include: {
         roles: {
-          include: {
-            role_permissions: { include: { permissions: true } },
-          },
+          include: { role_permissions: { include: { permissions: true } } },
         },
       },
     });

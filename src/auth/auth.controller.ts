@@ -35,6 +35,7 @@ export class AuthController {
     return this.auth.login(dto, {
       ip: request.ip,
       userAgent: request.headers['user-agent'],
+      tenant: request.tenant,
     });
   }
 
@@ -54,7 +55,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   setup(@CurrentUser() user: AuthenticatedUser) {
-    return this.auth.setupTwoFactor(user.id);
+    return this.auth.setupTwoFactor(user.id, user.school_id);
   }
 
   @Post('2fa/verify')
@@ -64,14 +65,14 @@ export class AuthController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: TwoFactorVerifyDto,
   ) {
-    return this.auth.verifyTwoFactor(user.id, dto.code);
+    return this.auth.verifyTwoFactor(user.id, dto.code, user.school_id);
   }
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   me(@CurrentUser() user: AuthenticatedUser) {
-    return this.auth.me(user.id);
+    return this.auth.me(user.id, user.school_id);
   }
 
   @Get('oauth/google')
@@ -83,11 +84,7 @@ export class AuthController {
   async googleCallback(
     @Req()
     request: Request & {
-      user: {
-        providerUserId: string;
-        email?: string;
-        fullName?: string;
-      };
+      user: { providerUserId: string; email?: string; fullName?: string };
     },
     @Res() response: Response,
   ) {
@@ -95,6 +92,7 @@ export class AuthController {
       'google',
       request.user.providerUserId,
       request.user,
+      request.tenant,
     );
     response.json(tokens);
   }
@@ -103,16 +101,12 @@ export class AuthController {
   @UseGuards(AuthGuard('apple'))
   appleStart() {}
 
-  @Get('oauth/apple/callback')
+  @Post('oauth/apple/callback')
   @UseGuards(AuthGuard('apple'))
   async appleCallback(
     @Req()
     request: Request & {
-      user: {
-        providerUserId: string;
-        email?: string;
-        fullName?: string;
-      };
+      user: { providerUserId: string; email?: string; fullName?: string };
     },
     @Res() response: Response,
   ) {
@@ -120,6 +114,7 @@ export class AuthController {
       'apple',
       request.user.providerUserId,
       request.user,
+      request.tenant,
     );
     response.json(tokens);
   }

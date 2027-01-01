@@ -23,7 +23,7 @@ System Architecture & Technology Specification v1.0
 نظام تعليمي متكامل (Online-First) لإدارة مجموعة مدارس (Multi-Tenant).
 - 6 واجهات + لوحة المطور.
 - 20 وحدة وظيفية.
-- 209 جدولاً (203 في قاعدة المدرسة + 6 في القاعدة المركزية).
+- 210 جدولاً (203 في قاعدة المدرسة + 7 في القاعدة المركزية).
 - 20,000 مستخدم مسجل لكل مجموعة (2,000–3,000 متزامن كحد أقصى).
 - عربي/إنجليزي (RTL/LTR).
 - خصوصية أولاً (On-Device Processing).
@@ -217,21 +217,26 @@ Ops Layer:
 ================================================================================
 6.1 Database-per-Tenant:
 - school_central_db: schools, school_admins, developers, developer_settings,
-  school_quota_requests, audit_logs_central.
+  school_quota_requests, audit_logs_central, developer_sessions (7 جداول).
 - school_<code>_db: 203 جدولاً (لكل مدرسة).
 
 6.2 Tenant Resolution:
-- المستخدم يسجّل الدخول → Backend يحدد المدرسة (من البريد/المعرف).
-- Middleware يضبط اتصال قاعدة المدرسة (Connection String).
-- RLS يضبط app.current_branch.
+- Production: subdomain من TENANT_BASE_DOMAIN يطابق schools.code.
+- Development فقط: X-Tenant-Code header.
+- Middleware يتحقق مركزياً من code وحالة المدرسة (active/pending)، ويضع
+  request.tenant = { school_id, db_name } فقط؛ لا يمرر Connection String أو كلمة مرور.
+- ConnectionManager يبني اتصال قاعدة المدرسة من بيانات مركزية موثوقة ويفك
+  db_password_encrypted باستخدام AES-256-GCM.
+- بعد تسجيل الدخول، school_id يثبت داخل Access/Refresh JWT؛ لا يُقبل من العميل بعد المصادقة.
 
 6.3 Provisioning Service:
-- إنشاء قاعدة المدرسة (CREATE DATABASE).
-- تطبيق Schema (Migrations).
-- إدخال Seed Data.
-- إنشاء مدير عام (Top Admin).
-- التحقق من النجاح.
-- تسجيل في school_central_db.
+- إنشاء قاعدة المدرسة عند عدم وجودها فقط (CREATE DATABASE).
+- تطبيق Prisma schema ثم RBAC seed (عمليات upsert).
+- إنشاء/تحديث Top Admin في users + user_roles، وتسجيل school_admins مركزياً.
+- العملية idempotent وقابلة لإعادة التشغيل.
+- عند الفشل: status=failed + audit_logs_central.
+- Rollback يحذف قاعدة البيانات فقط إذا أنشأتها المحاولة الحالية؛ لا يحذف قاعدة موجودة مسبقاً.
+- Mid-failure test يتحقق من rollback وعدم حذف قاعدة سابقة.
 
 6.4 Connection Management:
 - PgBouncer (Connection Pooling).
@@ -248,8 +253,11 @@ Ops Layer:
 7. Security & Isolation (الأمان والعزل)
 ================================================================================
 7.1 Authentication:
-- OAuth 2.0 (Google/Apple) + حساب مدرسي.
-- JWT (Access Token قصير + Refresh Token).
+- School Auth: JWT Access (15m) + Refresh JWT (7d) يحتوي sub, school_id, jti, exp.
+- sessions.refresh_token_hash يخزن SHA-256 للـ Refresh JWT؛ rotation يبطل القديم قبل إصدار بديل.
+- Developer Auth مستقل عبر school_central_db: developers + developer_sessions.
+- Developer Refresh JWT يحتوي sub, jti, exp؛ تخزن الجلسات hash مع rotation/revocation.
+- OAuth 2.0 (Google/Apple) مربوط بقاعدة المدرسة التي حددها subdomain.
 - 2FA (TOTP) — إلزامي للمطور والإداريين.
 - Argon2id لكلمات المرور.
 
@@ -425,9 +433,9 @@ Ops Layer:
 ================================================================================
 12. Data Model (نموذج البيانات)
 ================================================================================
-12.1 Central DB (6 جداول):
+12.1 Central DB (7 جداول):
 - schools, school_admins, developers, developer_settings,
-  school_quota_requests, audit_logs_central.
+  school_quota_requests, audit_logs_central, developer_sessions.
 
 12.2 School DB (203 جدولاً):
 - Identity & Access (11)
@@ -583,6 +591,7 @@ ADR-024: Kubernetes لاحقاً.
 ADR-025: CDN لاحقاً.
 ADR-026: Prisma 7 Driver Adapter + process.env Fallback + moduleFormat=cjs.
 ADR-027: AuthModule — Apple OAuth POST, 2FA Mandatory Roles, @arendajaelu/nestjs-passport-apple.
+ADR-028: Tenant-aware Refresh JWT + Central Developer Sessions + Idempotent Provisioning.
 
 ================================================================================
 15. Open Questions (أسئلة مفتوحة — تحتاج قراراً)

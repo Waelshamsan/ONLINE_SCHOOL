@@ -246,5 +246,21 @@
   - RLS: users ليس عليه RLS. لا app.current_branch في AuthModule.
 - **النتائج:** CI نجح (format + lint + test + build، ✓ 2/2). Coverage 99.05% statements. 18 suites، 80 tests. PR #12 مدمج (e2de306). Issue #3 مغلق.
 
+## ADR-028: Tenant-aware Refresh JWT + Central Developer Sessions + Provisioning
+- **التاريخ:** 2027-01-01
+- **الحالة:** معتمد
+- **السياق:** Database-per-Tenant يتطلب تحديد قاعدة المدرسة عند login وrefresh، كما أن حساب المطور يعيش في القاعدة المركزية وليس في قاعدة مدرسة. Refresh token opaque الحالي لا يحمل school_id، لذلك لا يمكن توجيه refresh/logout إلى قاعدة المدرسة الصحيحة دون lookup مركزي إضافي.
+- **القرار:**
+  - Production tenant resolution يتم عبر subdomain يطابق schools.code ضمن TENANT_BASE_DOMAIN؛ Development فقط يستخدم X-Tenant-Code.
+  - TenantMiddleware يضع school_id وdb_name فقط في request.tenant؛ لا يمرر db_url أو بيانات سرية.
+  - School Access JWT (15m) يحمل sub, role, email, school_id. School Refresh JWT (7d) يحمل sub, school_id, jti, exp.
+  - sessions.refresh_token_hash يخزن SHA-256 للـ Refresh JWT. Refresh يتحقق من التوقيع والجلسة والصلاحية، ثم يبطل القديم ويصدر زوجاً جديداً. Logout يبطل الجلسة في school_db.
+  - Developer Auth مستقل عن School Auth، ويستخدم CentralPrismaService لجدول developers.
+  - إضافة developer_sessions كجدول سابع في school_central_db لتخزين hash ووقت الانتهاء والإبطال وIP وUser-Agent؛ Developer Refresh JWT يحمل sub, jti, exp ويدعم rotation/revocation.
+  - Provisioning idempotent: CREATE DATABASE عند عدم وجود القاعدة، ثم schema push وRBAC seed وTop Admin upsert في users + user_roles، وتسجيل school_admins مركزياً.
+  - Rollback يحذف قاعدة البيانات فقط إذا أنشأتها المحاولة الحالية؛ القاعدة الموجودة مسبقاً لا تُحذف. عند الفشل يتم ضبط status=failed وتسجيل audit_logs_central.
+  - db_password يشفّر AES-256-GCM قبل التخزين في db_password_encrypted، ولا يظهر ciphertext في API responses.
+- **النتائج:** يمكن توجيه school refresh/logout إلى قاعدة المدرسة الصحيحة، وإدارة جلسات المطور مركزياً، مع حماية قاعدة بيانات موجودة مسبقاً من rollback غير المقصود. CI والاختبارات المحلية مطلوبة قبل تحويل PR إلى Ready.
+
 ---
-**نهاية ADR — 27 قراراً معمارياً معتمداً.**
+**نهاية ADR — 28 قراراً معمارياً معتمداً.**

@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Optional,
   UnauthorizedException,
   ForbiddenException,
   BadRequestException,
@@ -12,16 +13,28 @@ import {
   createDecipheriv,
   createHash,
   randomBytes,
+  randomUUID,
 } from 'node:crypto';
 import * as argon2 from 'argon2';
 import { authenticator } from 'otplib';
 import QRCode from 'qrcode';
 import { PrismaService } from '../prisma/prisma.service';
+import { PrismaClient } from '../generated/prisma/client';
 import { LoginDto } from './dto/login.dto';
+import { ConnectionManager } from '../tenants/connection-manager.service';
+import type { TenantContext } from '../tenants/tenant.types';
 import {
   MANDATORY_2FA_ROLES,
   REFRESH_TOKEN_TTL_DAYS,
 } from './constants/auth.constants';
+
+interface SchoolRefreshPayload {
+  sub: string;
+  school_id: string;
+  jti: string;
+  iat?: number;
+  exp?: number;
+}
 
 @Injectable()
 export class AuthService {
@@ -29,6 +42,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
+    @Optional() private readonly connections?: ConnectionManager,
   ) {}
 
   private encryptSecret(secret: string): string {
@@ -48,9 +62,6 @@ export class AuthService {
     const [ivText, tagText, dataText] = value.split('.');
     if (!ivText || !tagText || !dataText)
       throw new UnauthorizedException('Invalid 2FA secret');
-
-    // Validate application configuration outside the ciphertext error handler.
-    // A malformed server key is an operational/configuration failure, not bad user data.
     const key = this.encryptionKey();
     try {
       const decipher = createDecipheriv(
@@ -82,28 +93,60 @@ export class AuthService {
     return createHash('sha256').update(token).digest('hex');
   }
 
+  private async tenantDb(schoolId?: string): Promise<PrismaClient> {
+    if (!schoolId) return this.prisma;
+    if (!this.connections)
+      throw new UnauthorizedException('Tenant connection is unavailable');
+    return this.connections.getClient(schoolId);
+  }
+
   private async issueTokens(
     user: { id: string; role: string; email: string },
     metadata: {
+      schoolId?: string;
       deviceType?: string;
       deviceName?: string;
       ip?: string;
       userAgent?: string;
     },
+    db: PrismaClient = this.prisma,
   ) {
+    const jti = randomUUID();
     const accessToken = await this.jwt.signAsync(
-      { sub: user.id, role: user.role, email: user.email },
-      { secret: this.config.getOrThrow('JWT_SECRET'), expiresIn: '15m' },
+      {
+        sub: user.id,
+        role: user.role,
+        email: user.email,
+        ...(metadata.schoolId ? { school_id: metadata.schoolId } : {}),
+      },
+      {
+        secret: this.config.getOrThrow<string>('JWT_SECRET'),
+        expiresIn: '15m',
+      },
     );
-    const refreshToken = randomBytes(48).toString('base64url');
-    const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_DAYS * 86400000);
-    await this.prisma.sessions.create({
+    const refreshToken = await this.jwt.signAsync(
+      {
+        sub: user.id,
+        ...(metadata.schoolId ? { school_id: metadata.schoolId } : {}),
+        jti,
+      },
+      {
+        secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'),
+        expiresIn: `${REFRESH_TOKEN_TTL_DAYS}d`,
+      },
+    );
+    const decoded = this.jwt.decode(
+      refreshToken,
+    ) as SchoolRefreshPayload | null;
+    if (!decoded?.exp)
+      throw new Error('Unable to determine refresh token expiry');
+    await db.sessions.create({
       data: {
         user_id: user.id,
         device_type: metadata.deviceType?.slice(0, 20) || 'web',
         device_name: metadata.deviceName?.slice(0, 100),
         refresh_token_hash: this.hashToken(refreshToken),
-        expires_at: expiresAt,
+        expires_at: new Date(decoded.exp * 1000),
         ip_address: metadata.ip,
         user_agent: metadata.userAgent,
       },
@@ -111,8 +154,12 @@ export class AuthService {
     return { accessToken, refreshToken, expiresIn: 900 };
   }
 
-  async login(dto: LoginDto, metadata: { ip?: string; userAgent?: string }) {
-    const user = await this.prisma.users.findUnique({
+  async login(
+    dto: LoginDto,
+    metadata: { ip?: string; userAgent?: string; tenant?: TenantContext },
+  ) {
+    const db = await this.tenantDb(metadata.tenant?.school_id);
+    const user = await db.users.findUnique({
       where: { email: dto.email.toLowerCase() },
     });
     if (
@@ -130,12 +177,10 @@ export class AuthService {
     const mandatory = (MANDATORY_2FA_ROLES as readonly string[]).includes(
       user.role,
     );
-    if ((mandatory || user.two_factor_enabled) && !dto.twoFactorCode) {
+    if ((mandatory || user.two_factor_enabled) && !dto.twoFactorCode)
       throw new ForbiddenException('TWO_FACTOR_REQUIRED');
-    }
-    if (mandatory && !user.two_factor_enabled) {
+    if (mandatory && !user.two_factor_enabled)
       throw new ForbiddenException('TWO_FACTOR_ENROLLMENT_REQUIRED');
-    }
     if (user.two_factor_enabled) {
       if (!user.totp_secret)
         throw new UnauthorizedException('2FA is not configured');
@@ -152,10 +197,10 @@ export class AuthService {
       if (!validTotp && Array.isArray(user.backup_codes)) {
         const supplied = this.hashToken(dto.twoFactorCode ?? '');
         const codes = user.backup_codes as string[];
-        const index = codes.findIndex((code) => code === supplied);
+        const index = codes.indexOf(supplied);
         if (index >= 0) {
           codes.splice(index, 1);
-          await this.prisma.users.update({
+          await db.users.update({
             where: { id: user.id },
             data: { backup_codes: codes },
           });
@@ -166,20 +211,38 @@ export class AuthService {
         throw new UnauthorizedException('Invalid 2FA code');
     }
 
-    await this.prisma.users.update({
+    await db.users.update({
       where: { id: user.id },
       data: { last_login_at: new Date() },
     });
     return this.issueTokens(
       { id: user.id, role: user.role, email: user.email },
-      { ...metadata, deviceType: dto.deviceType, deviceName: dto.deviceName },
+      {
+        ...metadata,
+        schoolId: metadata.tenant?.school_id,
+        deviceType: dto.deviceType,
+        deviceName: dto.deviceName,
+      },
+      db,
     );
   }
 
   async refresh(token: string) {
+    let payload: SchoolRefreshPayload;
+    try {
+      payload = await this.jwt.verifyAsync<SchoolRefreshPayload>(token, {
+        secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'),
+      });
+    } catch {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+    if (!payload.sub || !payload.school_id || !payload.jti)
+      throw new UnauthorizedException('Invalid refresh token');
+    const db = await this.tenantDb(payload.school_id);
     const hash = this.hashToken(token);
-    const session = await this.prisma.sessions.findFirst({
+    const session = await db.sessions.findFirst({
       where: {
+        user_id: payload.sub,
         refresh_token_hash: hash,
         revoked_at: null,
         expires_at: { gt: new Date() },
@@ -194,8 +257,13 @@ export class AuthService {
     ) {
       throw new UnauthorizedException('Invalid refresh token');
     }
-    const revoked = await this.prisma.sessions.updateMany({
-      where: { id: session.id, revoked_at: null, refresh_token_hash: hash },
+    const revoked = await db.sessions.updateMany({
+      where: {
+        id: session.id,
+        refresh_token_hash: hash,
+        revoked_at: null,
+        expires_at: { gt: new Date() },
+      },
       data: { revoked_at: new Date(), revoked_reason: 'rotated' },
     });
     if (revoked.count !== 1)
@@ -207,26 +275,44 @@ export class AuthService {
         email: session.users.email,
       },
       {
+        schoolId: payload.school_id,
         deviceType: session.device_type,
         deviceName: session.device_name ?? undefined,
       },
+      db,
     );
   }
 
   async logout(token: string): Promise<{ success: true }> {
-    await this.prisma.sessions.updateMany({
-      where: { refresh_token_hash: this.hashToken(token), revoked_at: null },
+    let payload: SchoolRefreshPayload;
+    try {
+      payload = await this.jwt.verifyAsync<SchoolRefreshPayload>(token, {
+        secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'),
+      });
+    } catch {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+    if (!payload.sub || !payload.school_id || !payload.jti)
+      throw new UnauthorizedException('Invalid refresh token');
+    const db = await this.tenantDb(payload.school_id);
+    await db.sessions.updateMany({
+      where: {
+        user_id: payload.sub,
+        refresh_token_hash: this.hashToken(token),
+        revoked_at: null,
+      },
       data: { revoked_at: new Date(), revoked_reason: 'logout' },
     });
     return { success: true };
   }
 
-  async setupTwoFactor(userId: string) {
-    const user = await this.prisma.users.findUnique({ where: { id: userId } });
+  async setupTwoFactor(userId: string, schoolId?: string) {
+    const db = await this.tenantDb(schoolId);
+    const user = await db.users.findUnique({ where: { id: userId } });
     if (!user) throw new UnauthorizedException();
     const secret = authenticator.generateSecret();
     const otpauth = authenticator.keyuri(user.email, 'ONLINE SCHOOL', secret);
-    await this.prisma.users.update({
+    await db.users.update({
       where: { id: userId },
       data: {
         totp_secret: this.encryptSecret(secret),
@@ -236,17 +322,17 @@ export class AuthService {
     return { secret, qrCodeDataUrl: await QRCode.toDataURL(otpauth) };
   }
 
-  async verifyTwoFactor(userId: string, code: string) {
-    const user = await this.prisma.users.findUnique({ where: { id: userId } });
+  async verifyTwoFactor(userId: string, code: string, schoolId?: string) {
+    const db = await this.tenantDb(schoolId);
+    const user = await db.users.findUnique({ where: { id: userId } });
     if (!user?.totp_secret)
       throw new BadRequestException('Run 2FA setup first');
-    if (!authenticator.check(code, this.decryptSecret(user.totp_secret))) {
+    if (!authenticator.check(code, this.decryptSecret(user.totp_secret)))
       throw new UnauthorizedException('Invalid 2FA code');
-    }
     const backupCodes = Array.from({ length: 10 }, () =>
       randomBytes(6).toString('hex'),
     );
-    await this.prisma.users.update({
+    await db.users.update({
       where: { id: userId },
       data: {
         two_factor_enabled: true,
@@ -256,8 +342,9 @@ export class AuthService {
     return { enabled: true, backupCodes };
   }
 
-  async me(userId: string) {
-    const user = await this.prisma.users.findUnique({ where: { id: userId } });
+  async me(userId: string, schoolId?: string) {
+    const db = await this.tenantDb(schoolId);
+    const user = await db.users.findUnique({ where: { id: userId } });
     if (!user || user.deleted_at) throw new UnauthorizedException();
     return {
       id: user.id,
@@ -272,12 +359,11 @@ export class AuthService {
   async oauthLogin(
     provider: 'google' | 'apple',
     providerUserId: string,
-    profile: {
-      email?: string;
-      fullName?: string;
-    },
+    profile: { email?: string; fullName?: string },
+    tenant?: TenantContext,
   ) {
-    const link = await this.prisma.oauth_links.findFirst({
+    const db = await this.tenantDb(tenant?.school_id);
+    const link = await db.oauth_links.findFirst({
       where: { provider, provider_user_id: providerUserId },
       include: { users: true },
     });
@@ -294,18 +380,20 @@ export class AuthService {
       }
       return this.issueTokens(
         { id: user.id, role: user.role, email: user.email },
-        {},
+        { schoolId: tenant?.school_id },
+        db,
       );
     }
     if (!profile.email)
       throw new BadRequestException('Provider did not supply an email');
     const email = profile.email.toLowerCase();
-    const existing = await this.prisma.users.findUnique({ where: { email } });
-    if (existing)
+    const existing = await db.users.findUnique({ where: { email } });
+    if (existing) {
       throw new ConflictException(
         'Email already belongs to another account; account linking requires authenticated flow',
       );
-    const user = await this.prisma.users.create({
+    }
+    const user = await db.users.create({
       data: {
         email,
         full_name: profile.fullName || email,
@@ -317,7 +405,8 @@ export class AuthService {
     });
     return this.issueTokens(
       { id: user.id, role: user.role, email: user.email },
-      {},
+      { schoolId: tenant?.school_id },
+      db,
     );
   }
 }

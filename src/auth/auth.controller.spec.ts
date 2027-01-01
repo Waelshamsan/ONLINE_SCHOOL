@@ -34,6 +34,7 @@ describe('AuthController', () => {
     const request = {
       ip: '127.0.0.1',
       headers: { 'user-agent': 'jest' },
+      tenant: { school_id: 'school-1', db_name: 'school_one' },
     } as never;
     auth.login.mockResolvedValue({ accessToken: 'a' } as never);
     await expect(controller.login(dto, request)).resolves.toEqual({
@@ -42,6 +43,7 @@ describe('AuthController', () => {
     expect(auth.login).toHaveBeenCalledWith(dto, {
       ip: '127.0.0.1',
       userAgent: 'jest',
+      tenant: { school_id: 'school-1', db_name: 'school_one' },
     });
   });
 
@@ -64,28 +66,42 @@ describe('AuthController', () => {
   it('starts 2FA setup for the authenticated user', async () => {
     auth.setupTwoFactor.mockResolvedValue({ secret: 's' } as never);
     await expect(
-      controller.setup({ id: 'u1', role: 'student', email: 'a@b.com' }),
+      controller.setup({
+        id: 'u1',
+        role: 'student',
+        email: 'a@b.com',
+        school_id: 'school-1',
+      }),
     ).resolves.toEqual({ secret: 's' });
-    expect(auth.setupTwoFactor).toHaveBeenCalledWith('u1');
+    expect(auth.setupTwoFactor).toHaveBeenCalledWith('u1', 'school-1');
   });
 
   it('verifies 2FA for the authenticated user', async () => {
     auth.verifyTwoFactor.mockResolvedValue({ enabled: true } as never);
     await expect(
       controller.verify(
-        { id: 'u1', role: 'student', email: 'a@b.com' },
+        { id: 'u1', role: 'student', email: 'a@b.com', school_id: 'school-1' },
         { code: '123456' },
       ),
     ).resolves.toEqual({ enabled: true });
-    expect(auth.verifyTwoFactor).toHaveBeenCalledWith('u1', '123456');
+    expect(auth.verifyTwoFactor).toHaveBeenCalledWith(
+      'u1',
+      '123456',
+      'school-1',
+    );
   });
 
   it('returns current user details', async () => {
     auth.me.mockResolvedValue({ id: 'u1' } as never);
     await expect(
-      controller.me({ id: 'u1', role: 'student', email: 'a@b.com' }),
+      controller.me({
+        id: 'u1',
+        role: 'student',
+        email: 'a@b.com',
+        school_id: 'school-1',
+      }),
     ).resolves.toEqual({ id: 'u1' });
-    expect(auth.me).toHaveBeenCalledWith('u1');
+    expect(auth.me).toHaveBeenCalledWith('u1', 'school-1');
   });
 
   it('starts Google OAuth without a local response', () => {
@@ -96,17 +112,24 @@ describe('AuthController', () => {
     const tokens = { accessToken: 'google-access' };
     auth.oauthLogin.mockResolvedValue(tokens as never);
     const response = { json: jest.fn() };
+    const tenant = { school_id: 'school-1', db_name: 'school_one' };
     await controller.googleCallback(
       {
         user: { providerUserId: 'g1', email: 'a@b.com', fullName: 'A' },
+        tenant,
       } as never,
       response as never,
     );
-    expect(auth.oauthLogin).toHaveBeenCalledWith('google', 'g1', {
-      providerUserId: 'g1',
-      email: 'a@b.com',
-      fullName: 'A',
-    });
+    expect(auth.oauthLogin).toHaveBeenCalledWith(
+      'google',
+      'g1',
+      {
+        providerUserId: 'g1',
+        email: 'a@b.com',
+        fullName: 'A',
+      },
+      tenant,
+    );
     expect(response.json).toHaveBeenCalledWith(tokens);
   });
 
@@ -118,17 +141,24 @@ describe('AuthController', () => {
     const tokens = { accessToken: 'apple-access' };
     auth.oauthLogin.mockResolvedValue(tokens as never);
     const response = { json: jest.fn() };
+    const tenant = { school_id: 'school-1', db_name: 'school_one' };
     await controller.appleCallback(
       {
         user: { providerUserId: 'a1', email: 'a@b.com', fullName: 'A' },
+        tenant,
       } as never,
       response as never,
     );
-    expect(auth.oauthLogin).toHaveBeenCalledWith('apple', 'a1', {
-      providerUserId: 'a1',
-      email: 'a@b.com',
-      fullName: 'A',
-    });
+    expect(auth.oauthLogin).toHaveBeenCalledWith(
+      'apple',
+      'a1',
+      {
+        providerUserId: 'a1',
+        email: 'a@b.com',
+        fullName: 'A',
+      },
+      tenant,
+    );
     expect(response.json).toHaveBeenCalledWith(tokens);
   });
 });

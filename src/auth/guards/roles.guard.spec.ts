@@ -4,29 +4,38 @@ import {
   REQUIRED_PERMISSIONS,
   REQUIRED_ROLES,
 } from './roles.guard';
-import { PrismaService } from '../../prisma/prisma.service';
+import { CentralPrismaService } from '../../central/central-prisma.service';
 
 describe('RolesGuard', () => {
   let reflector: jest.Mocked<Pick<Reflector, 'getAllAndOverride'>>;
   let prisma: { user_roles: { findMany: jest.Mock } };
+  let central: { developers: { findUnique: jest.Mock } };
+  let connections: { getClient: jest.Mock };
   let guard: RolesGuard;
   const handler = () => undefined;
   const controller = class {};
 
-  function context(user?: { id: string }) {
+  function context(user?: { id: string; role?: string; school_id?: string }) {
+    const requestUser =
+      user && user.role !== 'developer'
+        ? { ...user, school_id: user.school_id ?? 'school-1' }
+        : user;
     return {
       getHandler: () => handler,
       getClass: () => controller,
-      switchToHttp: () => ({ getRequest: () => ({ user }) }),
+      switchToHttp: () => ({ getRequest: () => ({ user: requestUser }) }),
     } as never;
   }
 
   beforeEach(() => {
     reflector = { getAllAndOverride: jest.fn().mockReturnValue(undefined) };
     prisma = { user_roles: { findMany: jest.fn() } };
+    central = { developers: { findUnique: jest.fn() } };
+    connections = { getClient: jest.fn().mockResolvedValue(prisma) };
     guard = new RolesGuard(
       reflector as unknown as Reflector,
-      prisma as unknown as PrismaService,
+      connections as never,
+      central as unknown as CentralPrismaService,
     );
   });
 
@@ -90,5 +99,31 @@ describe('RolesGuard', () => {
       },
     ]);
     await expect(guard.canActivate(context({ id: 'u1' }))).resolves.toBe(false);
+  });
+  it('authorizes developer role from the central developers table', async () => {
+    reflector.getAllAndOverride.mockImplementation((key) =>
+      key === REQUIRED_ROLES ? ['developer'] : [],
+    );
+    central.developers.findUnique.mockResolvedValue({
+      id: 'd1',
+      status: 'active',
+    });
+    await expect(
+      guard.canActivate(context({ id: 'd1', role: 'developer' })),
+    ).resolves.toBe(true);
+    expect(prisma.user_roles.findMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects an inactive central developer', async () => {
+    reflector.getAllAndOverride.mockImplementation((key) =>
+      key === REQUIRED_ROLES ? ['developer'] : [],
+    );
+    central.developers.findUnique.mockResolvedValue({
+      id: 'd1',
+      status: 'disabled',
+    });
+    await expect(
+      guard.canActivate(context({ id: 'd1', role: 'developer' })),
+    ).resolves.toBe(false);
   });
 });
